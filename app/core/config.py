@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     db_null_pool: bool = False
     redis_url: str = "redis://localhost:6379/0"
 
-    secret_key: str = "change-me"
+    secret_key: str = "dev-secret-key-change-me-in-production"
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 15
     refresh_token_days: int = 7

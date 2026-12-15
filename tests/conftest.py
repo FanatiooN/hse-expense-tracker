@@ -63,3 +63,36 @@ def app(redis):
 async def client(app) -> AsyncIterator[AsyncClient]:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         yield c
+
+
+PASSWORD = "secret123"
+
+
+async def login(client: AsyncClient, login_: str, password: str = PASSWORD) -> dict:
+    """Возвращает ответ /auth/login (пару токенов)."""
+    response = await client.post(
+        "/api/v1/auth/login", data={"username": login_, "password": password}
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def register_and_login(client: AsyncClient, login_: str) -> dict[str, str]:
+    """Регистрирует пользователя и возвращает заголовки авторизации."""
+    response = await client.post(
+        "/api/v1/auth/register",
+        json={"first_name": "Ivan", "last_name": "Petrov", "login": login_, "password": PASSWORD},
+    )
+    assert response.status_code == 201, response.text
+    tokens = await login(client, login_)
+    return {"Authorization": f"Bearer {tokens['access_token']}"}
+
+
+@pytest.fixture
+async def user_headers(client) -> dict[str, str]:
+    return await register_and_login(client, "alice")
+
+
+@pytest.fixture
+async def other_headers(client) -> dict[str, str]:
+    return await register_and_login(client, "bob")
