@@ -22,7 +22,8 @@ def _prepare(password: str) -> bytes:
 
 def hash_password(password: str) -> str:
     """Возвращает bcrypt-хэш пароля."""
-    return bcrypt.hashpw(_prepare(password), bcrypt.gensalt()).decode()
+    salt = bcrypt.gensalt(rounds=get_settings().bcrypt_rounds)
+    return bcrypt.hashpw(_prepare(password), salt).decode()
 
 
 def verify_password(password: str, password_hash: str) -> bool:

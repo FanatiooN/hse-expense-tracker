@@ -20,6 +20,7 @@ class Settings(BaseSettings):
 
     secret_key: str = "dev-secret-key-change-me-in-production"
     jwt_algorithm: str = "HS256"
+    bcrypt_rounds: int = 12
     access_token_minutes: int = 15
     refresh_token_days: int = 7
 

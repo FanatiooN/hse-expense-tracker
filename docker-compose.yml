@@ -66,6 +66,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://expense:expense@db:5432/expense_test
       REDIS_URL: redis://redis:6379/15
       DB_NULL_POOL: "1"
+      BCRYPT_ROUNDS: "4"
       LLM_PROVIDER: none
     volumes:
       - ./:/code
