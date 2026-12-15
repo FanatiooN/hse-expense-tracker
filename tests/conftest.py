@@ -96,3 +96,40 @@ async def user_headers(client) -> dict[str, str]:
 @pytest.fixture
 async def other_headers(client) -> dict[str, str]:
     return await register_and_login(client, "bob")
+
+
+async def category_id(client: AsyncClient, headers: dict, name: str) -> int:
+    """id категории по имени (системной или своей)."""
+    items = (await client.get("/api/v1/categories", headers=headers)).json()
+    return next(c["id"] for c in items if c["name"] == name)
+
+
+async def add_transaction(
+    client: AsyncClient,
+    headers: dict,
+    amount: str = "100.00",
+    day: str = "2026-03-10",
+    category: str = "Продукты",
+    title: str = "Покупка",
+    group_id: int | None = None,
+) -> dict:
+    """Создаёт транзакцию через API и возвращает её."""
+    body = {
+        "title": title,
+        "amount": amount,
+        "date": day,
+        "category_id": await category_id(client, headers, category),
+        "group_id": group_id,
+    }
+    response = await client.post("/api/v1/transactions", json=body, headers=headers)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+async def create_shared_group(client: AsyncClient, owner: dict, member_login: str) -> int:
+    """Группа владельца owner с участником member_login; возвращает id."""
+    group = (await client.post("/api/v1/groups", json={"name": "Семья"}, headers=owner)).json()
+    await client.post(
+        f"/api/v1/groups/{group['id']}/members", json={"login": member_login}, headers=owner
+    )
+    return group["id"]
