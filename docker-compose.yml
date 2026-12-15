@@ -1,0 +1,95 @@
+x-app-env: &app-env
+  DATABASE_URL: postgresql+asyncpg://expense:expense@db:5432/expense
+  REDIS_URL: redis://redis:6379/0
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: expense
+      POSTGRES_PASSWORD: expense
+      POSTGRES_DB: expense
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # при первом старте создаёт отдельную базу для тестов
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U expense"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment: *app-env
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: .
+    command: ["python", "-m", "app.worker"]
+    env_file:
+      - path: .env
+        required: false
+    environment: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      app:
+        condition: service_started
+
+  tests:
+    profiles: ["test"]
+    build:
+      context: .
+      args:
+        INSTALL_DEV: "true"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://expense:expense@db:5432/expense_test
+      REDIS_URL: redis://redis:6379/15
+      DB_NULL_POOL: "1"
+      LLM_PROVIDER: none
+    volumes:
+      - ./:/code
+    command: ["pytest", "--cov=app", "--cov-report=term-missing", "--cov-fail-under=90"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  e2e:
+    profiles: ["test"]
+    build:
+      context: .
+      args:
+        INSTALL_DEV: "true"
+    environment:
+      E2E_BASE_URL: http://app:8000
+    command: ["pytest", "examples/e2e_test.py", "-v", "-p", "no:cacheprovider"]
+    depends_on:
+      app:
+        condition: service_started
+      worker:
+        condition: service_started
+
+volumes:
+  pgdata:
