@@ -1,13 +1,44 @@
-"""Общие фикстуры: Redis, приложение и HTTP-клиент."""
+"""Общие фикстуры: миграции, очистка БД и Redis, приложение и HTTP-клиент."""
 
 from collections.abc import AsyncIterator
 
 import pytest
+from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
 
+from alembic import command
 from app.core.config import get_settings
 from app.core.redis import create_redis
+from app.db.session import session_maker
 from app.main import create_app
+
+# TRUNCATE ... CASCADE задел бы системные категории (FK на users), поэтому DELETE по порядку.
+CLEANUP = [
+    "delete from notifications",
+    "delete from regular_payments",
+    "delete from transactions",
+    "delete from group_members",
+    "delete from groups",
+    "delete from categories where user_id is not null",
+    "delete from users",
+]
+
+
+@pytest.fixture(scope="session", autouse=True)
+def migrated_db() -> None:
+    """Один раз применяет миграции к тестовой базе (проверяет и сами миграции)."""
+    command.upgrade(Config("alembic.ini"), "head")
+
+
+@pytest.fixture(autouse=True)
+async def clean_db() -> AsyncIterator[None]:
+    """После каждого теста удаляет данные, системные категории остаются."""
+    yield
+    async with session_maker() as session:
+        for statement in CLEANUP:
+            await session.execute(text(statement))
+        await session.commit()
 
 
 @pytest.fixture
