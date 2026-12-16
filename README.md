@@ -43,8 +43,8 @@ cp .env.example .env        # необязательно: без .env подст
 docker compose up --build
 ```
 
-При первом запуске создаются базы данных, применяются миграции и
-добавляются системные категории.
+При первом запуске создаются базы данных, применяются миграции,
+добавляются системные категории и демоданные.
 
 - Swagger UI: <http://localhost:8000/docs>
 - Проверка работы: <http://localhost:8000/health>
@@ -55,7 +55,7 @@ docker compose up --build
 |---|---|
 | `db` | PostgreSQL; при первом старте создаётся и тестовая база `expense_test` |
 | `redis` | Redis |
-| `app` | API; перед запуском выполняет `alembic upgrade head` |
+| `app` | API; перед запуском выполняет `alembic upgrade head` и заполняет демоданные |
 | `worker` | воркер напоминаний о регулярных платежах |
 | `web` | тестовый веб-интерфейс на <http://localhost:3000> |
 
@@ -82,6 +82,24 @@ WebSocket на сервис `app`, поэтому CORS не нужен.
 - уведомления и профиль, смену пароля.
 
 Сообщения об ошибках API интерфейс переводит на русский; незнакомые показывает как есть.
+
+### Демоданные
+
+Чтобы аналитику и рекомендации можно было посмотреть сразу, при первом
+запуске в пустую базу добавляются два пользователя. Пароль у обоих — `demo12345`.
+
+| Логин | Кто | Что посмотреть |
+|---|---|---|
+| `anna` | Анна, владелец группы «Семья» | полгода доходов и расходов, своя категория «Спорт», рекомендации (в текущем месяце выросли траты на кафе), регулярные платежи |
+| `boris` | Борис, участник группы | общие траты семьи: аренда, коммунальные услуги, продукты |
+
+Регулярный платёж «Музыка» у `anna` назначен на завтра, поэтому вскоре после
+запуска воркер пришлёт напоминание: оно появится в `GET /api/v1/notifications`
+и в WebSocket.
+
+Демоданные добавляются один раз: если пользователь `anna` уже есть, скрипт
+ничего не делает. Чтобы запустить проект с пустой базой, укажите в `.env`
+`DEMO_DATA=false` до первого запуска. Скрипт: [`app/demo.py`](app/demo.py).
 
 ## Примеры запросов
 
@@ -120,6 +138,98 @@ curl "localhost:8000/api/v1/transactions/export?format=xlsx" \
 
 Уведомления в реальном времени: WebSocket
 `ws://localhost:8000/api/v1/ws/notifications?token=<access_token>`.
+
+## Модель данных
+
+Семь таблиц в PostgreSQL. Схема создаётся миграциями Alembic
+([`alembic/versions`](alembic/versions)).
+
+```mermaid
+erDiagram
+    users ||--o{ categories : "свои категории"
+    users ||--o{ transactions : "автор"
+    users ||--o{ group_members : "состоит в"
+    groups ||--o{ group_members : "участники"
+    groups ||--o{ transactions : "общие траты"
+    categories ||--o{ transactions : "категория"
+    categories ||--o{ regular_payments : "категория"
+    users ||--o{ regular_payments : "платит"
+    users ||--o{ notifications : "получает"
+    regular_payments |o--o{ notifications : "напоминание о"
+
+    users {
+        int id PK
+        string first_name
+        string last_name
+        string login UK
+        string password_hash
+        datetime created_at
+    }
+    categories {
+        int id PK
+        string name
+        string kind "income или expense"
+        int user_id FK "NULL у системных"
+    }
+    groups {
+        int id PK
+        string name
+        datetime created_at
+    }
+    group_members {
+        int group_id PK, FK
+        int user_id PK, FK
+        string role "owner или member"
+        datetime joined_at
+    }
+    transactions {
+        int id PK
+        int user_id FK
+        int category_id FK
+        int group_id FK "NULL у личных"
+        string title
+        numeric amount "больше 0"
+        date date
+        datetime created_at
+    }
+    regular_payments {
+        int id PK
+        int user_id FK
+        int category_id FK
+        string title
+        numeric amount "больше 0"
+        string period "weekly или monthly"
+        date next_date
+        bool is_active
+        datetime created_at
+    }
+    notifications {
+        int id PK
+        int user_id FK
+        int regular_payment_id FK "NULL после удаления платежа"
+        string message
+        bool is_read
+        datetime created_at
+    }
+```
+
+Схема в третьей нормальной форме: у каждой таблицы простой или составной
+ключ, все остальные поля зависят только от него, транзитивных зависимостей нет.
+
+- **Тип транзакции (доход или расход) хранится в категории**, а не в транзакции.
+  Тип однозначно определяется категорией, и колонка `transactions.kind` дала бы
+  транзитивную зависимость `id → category_id → kind`. В ответах API поле `kind`
+  у транзакции есть, оно берётся из категории.
+- **Группа и пользователи** связаны многие-ко-многим через `group_members`,
+  роль участника хранится в связи, а не в группе или пользователе.
+- **Личные и общие транзакции** лежат в одной таблице: `group_id IS NULL` —
+  личная, иначе общая для группы.
+- **Системные категории** — строки с `user_id IS NULL`. Уникальность имени
+  проверяет частичный индекс, потому что `UNIQUE` не сравнивает `NULL`.
+- **Деньги** хранятся в `NUMERIC(12,2)` с проверкой `amount > 0`.
+- **Refresh-токены и таймеры** живут в Redis, а не в БД (см. «Зачем Redis»).
+
+Подробнее о решениях — в [`docs/design.md`](docs/design.md).
 
 ## Основные эндпоинты
 
@@ -188,6 +298,10 @@ Redis (база 15). Покрытие — около 99%. E2E-тест прох�
 по HTTP и WebSocket: регистрация, группа, транзакции, аналитика,
 напоминание от воркера, экспорт, обновление токена и смена пароля.
 
+На каждый push и pull request GitHub Actions запускает те же команды:
+линтер, тесты с покрытием и E2E-тест против поднятого стека
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+
 ## Структура проекта
 
 ```
@@ -198,6 +312,7 @@ app/
 ├── models/         # ORM-модели
 ├── schemas/        # Pydantic-схемы запросов и ответов
 ├── services/       # бизнес-логика, правила доступа, аналитика, рекомендации, LLM
+├── demo.py         # демоданные для первого запуска
 ├── main.py         # сборка приложения
 └── worker.py       # воркер напоминаний
 alembic/            # миграции: схема и системные категории
@@ -205,6 +320,7 @@ tests/              # функциональные и модульные тес�
 examples/           # E2E-тест
 frontend/           # тестовый веб-интерфейс (HTML, CSS, JS) и конфиг nginx
 docs/design.md      # проектная документация: модель данных, API, решения
+.github/workflows/  # CI: линтер, тесты, E2E
 ```
 
 ## Безопасность
