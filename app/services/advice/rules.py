@@ -54,9 +54,9 @@ def _money(value: Decimal) -> str:
     return f"{value:,.2f}".replace(",", "\u00a0").replace(".", ",")
 
 
-def _rate(value: float) -> str:
-    """Процент с одним знаком и запятой: 69,9%."""
-    return f"{value:.1f}".replace(".", ",") + "%"
+def _rate(value: float, digits: int = 1) -> str:
+    """Процент как в интерфейсе: 69,9 % (запятая, неразрывный пробел перед знаком)."""
+    return f"{value:.{digits}f}".replace(".", ",") + "\u00a0%"
 
 
 def _savings(s: FinanceSnapshot) -> list[Recommendation]:
@@ -79,7 +79,8 @@ def _savings(s: FinanceSnapshot) -> list[Recommendation]:
                 "low_savings",
                 "warning",
                 "Низкая норма сбережений",
-                f"Вы откладываете {_rate(rate)} дохода. Постарайтесь сохранять хотя бы 10–20%.",
+                f"Вы откладываете {_rate(rate)} дохода. "
+                "Постарайтесь сохранять хотя бы 10–20\u00a0%.",
             )
         ]
     if rate >= GOOD_SAVINGS:
@@ -107,7 +108,7 @@ def _category_growth(s: FinanceSnapshot) -> list[Recommendation]:
                     "category_growth",
                     "warning",
                     f"Рост расходов: {name}",
-                    f"Расходы в категории «{name}» выросли на {growth * 100:.0f}% "
+                    f"Расходы в категории «{name}» выросли на {_rate(growth * 100, 0)} "
                     f"к прошлому месяцу ({_money(previous)} → {_money(current)}).",
                 )
             )
@@ -141,8 +142,8 @@ def _budget_rule(s: FinanceSnapshot) -> list[Recommendation]:
                 "needs_over_50",
                 "warning",
                 "Много обязательных расходов",
-                f"Обязательные расходы занимают {needs / s.income * 100:.0f}% дохода "
-                "(рекомендуется не больше 50%).",
+                f"Обязательные расходы занимают {_rate(needs / s.income * 100, 0)} дохода "
+                "(рекомендуется не больше 50\u00a0%).",
             )
         )
     if wants / s.income > WANTS_LIMIT:
@@ -151,8 +152,8 @@ def _budget_rule(s: FinanceSnapshot) -> list[Recommendation]:
                 "wants_over_30",
                 "warning",
                 "Много трат на желания",
-                f"Кафе, развлечения, одежда и подписки — {wants / s.income * 100:.0f}% "
-                "дохода (рекомендуется не больше 30%).",
+                f"Кафе, развлечения, одежда и подписки — {_rate(wants / s.income * 100, 0)} "
+                "дохода (рекомендуется не больше 30\u00a0%).",
             )
         )
     return result
@@ -167,7 +168,7 @@ def _regular_payments(s: FinanceSnapshot) -> list[Recommendation]:
             "regular_payments_high",
             "warning",
             "Высокая доля регулярных платежей",
-            f"Регулярные платежи — около {share:.0f}% дохода. "
+            f"Регулярные платежи — около {_rate(share, 0)} дохода. "
             "Проверьте, от каких подписок можно отказаться.",
         )
     ]

@@ -62,7 +62,7 @@ def test_messages_use_russian_number_format():
     overspending = evaluate(snap(income="1234.5", expense="2000"))[0]
     assert "2\u00a0000,00" in overspending.message and "1\u00a0234,50" in overspending.message
     good = next(r for r in evaluate(snap(expense="30100")) if r.code == "good_savings")
-    assert "69,9%" in good.message
+    assert "69,9\u00a0%" in good.message
 
 
 def test_budget_rule():
