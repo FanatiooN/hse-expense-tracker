@@ -37,12 +37,10 @@ export async function renderNotifications(page) {
     }
     box.replaceChildren(
       h("ul", { class: "list" }, data.items.map(item)),
-      data.total > state.size
-        ? pager(data, (n) => {
-            state.page = n;
-            load().catch(showError);
-          })
-        : null,
+      pager(data, (n) => {
+        state.page = n;
+        load().catch(showError);
+      }),
     );
   }
 
