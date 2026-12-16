@@ -37,8 +37,8 @@ PostgreSQL 16, Redis 7, Docker Compose, pytest.
 Нужен Docker с Compose.
 
 ```bash
-git clone <адрес репозитория> expense-tracker
-cd expense-tracker
+git clone https://github.com/FanatiooN/hse-expense-tracker.git
+cd hse-expense-tracker
 cp .env.example .env        # необязательно: без .env подставятся значения по умолчанию
 docker compose up --build
 ```
