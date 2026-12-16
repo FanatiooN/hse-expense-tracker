@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, status
 
 from app.api.deps import CurrentUser, RedisDep, SessionDep
-from app.schemas.common import Page, PageParams, page_params
+from app.schemas.common import Page, PageParams, PathId, page_params
 from app.schemas.regular_payment import (
     RegularPaymentCreate,
     RegularPaymentRead,
@@ -34,13 +34,13 @@ async def create_payment(
 
 
 @router.get("/{payment_id}", response_model=RegularPaymentRead)
-async def get_payment(payment_id: int, user: CurrentUser, session: SessionDep):
+async def get_payment(payment_id: PathId, user: CurrentUser, session: SessionDep):
     return await regular_payments.get_payment(session, user, payment_id)
 
 
 @router.patch("/{payment_id}", response_model=RegularPaymentRead)
 async def update_payment(
-    payment_id: int,
+    payment_id: PathId,
     data: RegularPaymentUpdate,
     user: CurrentUser,
     session: SessionDep,
@@ -52,6 +52,6 @@ async def update_payment(
 
 @router.delete("/{payment_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_payment(
-    payment_id: int, user: CurrentUser, session: SessionDep, redis: RedisDep
+    payment_id: PathId, user: CurrentUser, session: SessionDep, redis: RedisDep
 ) -> None:
     await regular_payments.delete_payment(session, redis, user, payment_id)
