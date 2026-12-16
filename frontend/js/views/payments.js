@@ -20,6 +20,10 @@ export async function renderPayments(page) {
 
   async function load() {
     const data = await api.get("/regular-payments", { page: state.page, size: state.size });
+    if (!data.items.length && state.page > 1) {
+      state.page -= 1;
+      return load();
+    }
     if (!data.items.length) {
       box.replaceChildren(empty("Регулярных платежей нет", "Добавьте платёж с датой «сегодня», чтобы увидеть напоминание через несколько секунд."));
       return;
@@ -38,10 +42,10 @@ export async function renderPayments(page) {
               "tr",
               {},
               h("th", {}, "Платёж"),
-              h("th", {}, "Периодичность"),
-              h("th", {}, "Следующая дата"),
+              h("th", { class: "hide-md" }, "Периодичность"),
+              h("th", { class: "hide-sm" }, "Следующая дата"),
               h("th", { class: "r" }, "Сумма"),
-              h("th", {}, "Напоминания"),
+              h("th", { class: "hide-sm" }, "Напоминания"),
               h("th", {}, h("span", { class: "sr-only" }, "Действия")),
             ),
           ),
@@ -52,25 +56,20 @@ export async function renderPayments(page) {
               h(
                 "tr",
                 {},
-                h("td", { class: "clip" }, h("span", { title: p.title }, p.title), h("span", { class: "sub" }, p.category.name)),
-                h("td", {}, PERIOD_LABEL[p.period]),
-                h("td", { class: "num" }, fmtDate(p.next_date)),
-                h("td", { class: "r num amount" }, money(p.amount)),
+                // на узком экране периодичность, а на телефоне ещё дата и переключатель — в этой же ячейке
                 h(
                   "td",
-                  {},
-                  h(
-                    "button",
-                    {
-                      class: `chip ${p.is_active ? "income" : ""}`,
-                      type: "button",
-                      "aria-pressed": String(p.is_active),
-                      title: p.is_active ? "Нажмите, чтобы приостановить" : "Нажмите, чтобы включить",
-                      onclick: () => toggle(p),
-                    },
-                    p.is_active ? "Включены" : "На паузе",
-                  ),
+                  { class: "clip" },
+                  h("span", { title: p.title }, p.title),
+                  h("span", { class: "sub" }, p.category.name),
+                  h("span", { class: "sub show-md" }, PERIOD_LABEL[p.period]),
+                  h("span", { class: "sub show-sm num" }, `след. ${fmtDate(p.next_date)}`),
+                  h("span", { class: "show-sm", style: "margin-top:4px" }, reminderChip(p)),
                 ),
+                h("td", { class: "hide-md" }, PERIOD_LABEL[p.period]),
+                h("td", { class: "num hide-sm" }, fmtDate(p.next_date)),
+                h("td", { class: "r num amount" }, money(p.amount)),
+                h("td", { class: "hide-sm" }, reminderChip(p)),
                 h(
                   "td",
                   { class: "row-actions" },
@@ -89,9 +88,23 @@ export async function renderPayments(page) {
     );
   }
 
+  function reminderChip(p) {
+    return h(
+      "button",
+      {
+        class: `chip ${p.is_active ? "income" : ""}`,
+        type: "button",
+        "aria-pressed": String(p.is_active),
+        title: p.is_active ? "Нажмите, чтобы приостановить" : "Нажмите, чтобы включить",
+        onclick: () => toggle(p),
+      },
+      p.is_active ? "Включены" : "На паузе",
+    );
+  }
+
   function edit(p) {
     const fields = [
-      { name: "title", label: "Название", value: p?.title, required: true, placeholder: "Например, интернет" },
+      { name: "title", label: "Название", value: p?.title, required: true, maxlength: 128, placeholder: "Например, интернет" },
       { name: "amount", label: "Сумма, ₽", type: "number", step: "0.01", min: "0.01", value: p?.amount, required: true, placeholder: "0,00" },
       { name: "category_id", label: "Категория", type: "select", options: categoryOptions(cats, "expense"), value: p?.category.id, hint: "Только категории расходов." },
       { name: "period", label: "Периодичность", type: "select", options: Object.entries(PERIOD_LABEL), value: p?.period ?? "monthly" },

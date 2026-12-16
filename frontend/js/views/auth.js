@@ -20,17 +20,21 @@ export function renderAuth(root, onSuccess) {
   const password = input("password", "Пароль", { type: "password", required: true, autocomplete: "current-password" });
   password.append(hint);
 
+  const loginHint = h("small", { class: "hint", hidden: true }, "От 3 до 32 символов: латинские буквы, цифры, точка, дефис, подчёркивание.");
   const submit = h("button", { class: "btn primary block", type: "submit" }, "Войти");
   const title = h("h1", {}, "Вход");
   const lead = h("p", { class: "lead" }, "Войдите, чтобы проверить API: записи, аналитику, группы и напоминания.");
   const switchText = h("span", {}, "Нет аккаунта? ");
   const switchBtn = h("button", { class: "link-btn", type: "button", onclick: toggle }, "Зарегистрироваться");
 
+  const loginField = input("login", "Логин", { required: true, autocomplete: "username", spellcheck: "false", autocapitalize: "none" });
+  loginField.append(loginHint);
+
   const form = h(
     "form",
     { class: "form", onsubmit: onSubmit },
     nameFields,
-    input("login", "Логин", { required: true, autocomplete: "username", spellcheck: "false", autocapitalize: "none" }),
+    loginField,
     password,
     error,
     submit,
@@ -41,6 +45,7 @@ export function renderAuth(root, onSuccess) {
     const reg = mode === "register";
     nameFields.hidden = !reg;
     hint.hidden = !reg;
+    loginHint.hidden = !reg;
     nameFields.querySelectorAll("input").forEach((i) => (i.required = reg));
     form.elements.password.autocomplete = reg ? "new-password" : "current-password";
     title.textContent = reg ? "Регистрация" : "Вход";

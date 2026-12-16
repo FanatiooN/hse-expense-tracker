@@ -31,6 +31,10 @@ export async function renderNotifications(page) {
 
   async function load() {
     const data = await api.get("/notifications", { is_read: state.filter, page: state.page, size: state.size });
+    if (!data.items.length && state.page > 1) {
+      state.page -= 1;
+      return load();
+    }
     if (!data.items.length) {
       box.replaceChildren(empty("Уведомлений нет", "Они появятся накануне даты регулярного платежа."));
       return;

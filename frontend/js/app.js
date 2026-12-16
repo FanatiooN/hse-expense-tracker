@@ -2,7 +2,7 @@
 
 import { api, setLogoutHandler, tokens, wsUrl } from "./api.js";
 import { loadMe, resetStore, setUnread, store } from "./store.js";
-import { APP_NAME, brand, h, showError, toast } from "./ui.js";
+import { APP_NAME, brand, h, toast } from "./ui.js";
 import { renderAuth } from "./views/auth.js";
 import { renderCategories } from "./views/categories.js";
 import { renderDashboard } from "./views/dashboard.js";
@@ -130,8 +130,14 @@ function renderShell() {
   );
 }
 
-async function route() {
+let routeSeq = 0;
+
+// event — hashchange (переход) или app:rerender (обновить текущий экран на месте)
+async function route(event) {
   if (!main) return;
+  const rerender = event?.type === "app:rerender";
+  // при быстрых переходах ответ старой страницы может прийти позже новой — его отбрасываем
+  const seq = ++routeSeq;
   const hash = location.hash || "#/";
   const match = ROUTES.map(([re, view]) => [hash.match(re), view]).find(([m]) => m);
   let title = "Страница не найдена";
@@ -146,7 +152,12 @@ async function route() {
     }
   }
   document.title = `${title} · ${APP_NAME}`;
-  main.replaceChildren(h("p", { class: "loading" }, "Загрузка…"));
+  // при обновлении на месте старый экран остаётся до готовности нового: без мигания и прыжка прокрутки
+  const scrollY = window.scrollY;
+  if (!rerender) {
+    main.replaceChildren(h("p", { class: "loading" }, "Загрузка…"));
+    window.scrollTo(0, 0);
+  }
   if (!match) {
     main.replaceChildren(h("div", { class: "page" }, h("h1", {}, "Страница не найдена"), h("a", { href: "#/" }, "На обзор")));
     return;
@@ -155,10 +166,14 @@ async function route() {
   const container = h("div", { class: "page" });
   try {
     await view(container, ...m.slice(1));
+    if (seq !== routeSeq) return;
     main.replaceChildren(container);
+    if (rerender) window.scrollTo(0, scrollY);
   } catch (err) {
-    main.replaceChildren(h("div", { class: "page" }, h("p", { class: "form-error" }, err.message)));
-    if (err.status !== 401) showError(err);
+    if (seq !== routeSeq) return;
+    // ссылка назад: со страницы ошибки иначе можно уйти только через меню
+    const back = hash.startsWith("#/groups/") ? ["#/groups", "К списку групп"] : ["#/", "На обзор"];
+    main.replaceChildren(h("div", { class: "page" }, h("p", { class: "form-error" }, err.message), h("a", { href: back[0] }, back[1])));
   }
 }
 

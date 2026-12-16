@@ -75,6 +75,8 @@ const PATTERNS = [
   [/^Decimal input should have no more than (\d+) digits? in total$/, (n) => `не больше ${genitive(Number(n), "цифры", "цифр")}`],
   [/^Decimal input should have no more than (\d+) decimal places?$/, (n) => `не больше ${genitive(Number(n), "знака", "знаков")} после запятой`],
   [/^Input should be a valid (number|decimal|date|integer).*$/, () => "неверный формат"],
+  // единственный pattern в API — логин
+  [/^String should match pattern .*$/, () => "от 3 до 32 символов: латинские буквы, цифры, точка, дефис, подчёркивание"],
   [/^Value error, (.*)$/, (text) => translate(text)],
 ];
 

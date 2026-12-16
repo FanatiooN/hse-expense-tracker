@@ -54,7 +54,7 @@ export async function renderCategories(page) {
     formDialog(
       "Новая категория",
       [
-        { name: "name", label: "Название", required: true, placeholder: "Например, хобби" },
+        { name: "name", label: "Название", required: true, maxlength: 64, placeholder: "Например, хобби" },
         { name: "kind", label: "Тип", type: "select", options: [["expense", "Расход"], ["income", "Доход"]] },
       ],
       async (data) => {
@@ -67,8 +67,9 @@ export async function renderCategories(page) {
   }
 
   function rename(c) {
-    formDialog("Переименовать категорию", [{ name: "name", label: "Название", value: c.name, required: true }], async (data) => {
+    formDialog("Переименовать категорию", [{ name: "name", label: "Название", value: c.name, required: true, maxlength: 64 }], async (data) => {
       await api.patch(`/categories/${c.id}`, data);
+      toast("Категория переименована");
       await load(true);
     });
   }

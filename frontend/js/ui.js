@@ -115,18 +115,20 @@ export function modal(title, content) {
 export function confirmDialog(title, text, okLabel = "Удалить") {
   return new Promise((resolve) => {
     const ok = h("button", { class: "btn danger", type: "button", onclick: () => done(true) }, okLabel);
+    const cancel = h("button", { class: "btn", type: "button", onclick: () => done(false) }, "Отмена");
     const { dialog, close } = modal(
       title,
       h(
         "div",
         { class: "form" },
         h("p", { class: "muted" }, text),
-        h("div", { class: "actions" }, h("button", { class: "btn", type: "button", onclick: () => done(false) }, "Отмена"), ok),
+        h("div", { class: "actions" }, cancel, ok),
       ),
     );
     // закрытие крестиком или Escape — это отказ
     dialog.addEventListener("close", () => resolve(false), { once: true });
-    ok.focus();
+    // фокус на «Отмене»: случайный Enter не должен ничего удалять
+    cancel.focus();
     function done(result) {
       resolve(result);
       close();
@@ -189,6 +191,7 @@ export function field(f) {
       value: f.value ?? "",
       required: f.required,
       min: f.min,
+      maxlength: f.maxlength,
       step: f.step,
       inputmode: f.type === "number" ? "decimal" : null,
       placeholder: f.placeholder || "",

@@ -20,7 +20,7 @@ export async function renderGroups(page) {
           onclick: () =>
             formDialog(
               "Новая группа",
-              [{ name: "name", label: "Название", required: true, placeholder: "Например, семья" }],
+              [{ name: "name", label: "Название", required: true, maxlength: 64, placeholder: "Например, семья" }],
               async (data) => {
                 const g = await api.post("/groups", data);
                 store.groups = null;
@@ -109,7 +109,8 @@ export async function renderGroup(page, idText) {
               h(
                 "div",
                 { class: "side" },
-                h("span", { class: "num small muted", title: "Расходы за текущий месяц" }, money(spent?.expense ?? 0)),
+                // подпись видна сразу: без неё непонятно, что это за сумма
+                h("span", { class: "member-spent" }, h("span", { class: "num small" }, money(spent?.expense ?? 0)), h("span", { class: "sub" }, "расходы за месяц")),
                 isOwner && m.role !== "owner"
                   ? h("button", { class: "btn quiet sm danger-text", onclick: () => removeMember(m), "aria-label": `Исключить @${m.login}` }, "Исключить")
                   : null,
@@ -132,12 +133,13 @@ export async function renderGroup(page, idText) {
   );
 
   // общие транзакции группы — тот же экран, что и личные, но привязанный к группе
-  await renderTransactions(page, id);
+  await renderTransactions(page, id, rerender);
 
   function rename() {
-    formDialog("Переименовать группу", [{ name: "name", label: "Название", value: group.name, required: true }], async (data) => {
+    formDialog("Переименовать группу", [{ name: "name", label: "Название", value: group.name, required: true, maxlength: 64 }], async (data) => {
       await api.patch(`/groups/${id}`, data);
       store.groups = null;
+      toast("Группа переименована");
       rerender();
     });
   }
@@ -161,6 +163,7 @@ export async function renderGroup(page, idText) {
     try {
       await api.del(`/groups/${id}/members/${m.user_id}`);
       store.groups = null;
+      toast(`@${m.login} исключён из группы`);
       rerender();
     } catch (err) {
       showError(err);

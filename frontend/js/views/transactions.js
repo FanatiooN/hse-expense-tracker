@@ -26,9 +26,10 @@ const SORTABLE = {
 };
 
 /**
- * page — контейнер; presetGroupId — группа, если экран встроен в страницу группы.
+ * page — контейнер; presetGroupId — группа, если экран встроен в страницу группы;
+ * onChange — что сделать после добавления, правки или удаления (на странице группы — пересчитать итоги).
  */
-export async function renderTransactions(page, presetGroupId = null) {
+export async function renderTransactions(page, presetGroupId = null, onChange = null) {
   const embedded = presetGroupId !== null;
   const [cats, grps] = await Promise.all([categories(), groups()]);
   const state = { page: 1, size: 15, sort: "-date" };
@@ -69,10 +70,30 @@ export async function renderTransactions(page, presetGroupId = null) {
   });
   filters.addEventListener("reset", () =>
     setTimeout(() => {
+      fillCategories();
       state.page = 1;
       load().catch(showError);
     }),
   );
+
+  // в списке категорий — только подходящие к выбранному типу, иначе фильтр вернёт пустоту
+  const categorySelect = filters.elements.category_id;
+  function fillCategories() {
+    const kind = filters.elements.kind.value;
+    const current = categorySelect.value;
+    const opts = categoryOptions(cats, kind || undefined);
+    categorySelect.replaceChildren(
+      h("option", { value: "" }, "Все"),
+      ...opts.map((o) =>
+        o.group
+          ? h("optgroup", { label: o.group }, o.options.map(([v, l]) => h("option", { value: v }, l)))
+          : h("option", { value: o[0] }, o[1]),
+      ),
+    );
+    // выбранная категория осталась в списке — сохраняем выбор, иначе «Все»
+    categorySelect.value = [...categorySelect.options].some((o) => o.value === current) ? current : "";
+  }
+  filters.elements.kind.addEventListener("change", fillCategories);
 
   const authorLogin = (userId) => grps.flatMap((g) => g.members).find((m) => m.user_id === userId)?.login ?? `id ${userId}`;
   const groupName = (id) => grps.find((g) => g.id === id)?.name ?? `#${id}`;
@@ -123,6 +144,11 @@ export async function renderTransactions(page, presetGroupId = null) {
 
   async function load() {
     const data = await api.get("/transactions", params());
+    // удалили последнюю запись на странице — показываем предыдущую, а не пустоту
+    if (!data.items.length && state.page > 1) {
+      state.page -= 1;
+      return load();
+    }
     if (!data.items.length) {
       tableBox.replaceChildren(empty("Ничего не найдено", "Измените фильтры или добавьте запись."));
       return;
@@ -140,10 +166,10 @@ export async function renderTransactions(page, presetGroupId = null) {
             h(
               "tr",
               {},
-              sortHeader("date", "Дата"),
+              sortHeader("date", "Дата", "hide-sm"),
               h("th", {}, "Описание"),
-              sortHeader("category", "Категория"),
-              embedded ? h("th", {}, "Автор") : h("th", {}, "Чья"),
+              sortHeader("category", "Категория", "hide-md"),
+              embedded ? h("th", { class: "hide-sm" }, "Автор") : h("th", { class: "hide-sm" }, "Чья"),
               sortHeader("amount", "Сумма", "r"),
               h("th", {}, h("span", { class: "sr-only" }, "Действия")),
             ),
@@ -156,12 +182,18 @@ export async function renderTransactions(page, presetGroupId = null) {
               return h(
                 "tr",
                 {},
-                h("td", { class: "num muted" }, fmtDate(t.date)),
-                h("td", { class: "clip", title: t.title }, t.title),
-                h("td", {}, h("span", { class: `chip ${t.kind === "income" ? "income" : ""}` }, t.category.name)),
+                h("td", { class: "num muted hide-sm" }, fmtDate(t.date)),
+                // на узком экране столбец категории скрыт, а на телефоне ещё и дата — они идут строкой под описанием
                 h(
                   "td",
-                  { class: "muted" },
+                  { class: "clip", title: t.title },
+                  t.title,
+                  h("span", { class: "sub show-md" }, h("span", { class: "show-sm-inline" }, `${fmtDate(t.date)} · `), t.category.name),
+                ),
+                h("td", { class: "hide-md" }, h("span", { class: `chip ${t.kind === "income" ? "income" : ""}` }, t.category.name)),
+                h(
+                  "td",
+                  { class: "muted hide-sm" },
                   embedded ? (mine ? "вы" : `@${authorLogin(t.user_id)}`) : t.group_id ? groupName(t.group_id) : "личная",
                 ),
                 h("td", { class: `r num amount ${t.kind === "income" ? "pos" : ""}` }, signedMoney(t.amount, t.kind)),
@@ -189,7 +221,7 @@ export async function renderTransactions(page, presetGroupId = null) {
 
   function editDialog(t) {
     const fields = [
-      { name: "title", label: "Описание", value: t?.title, required: true, placeholder: "Например, продукты на неделю" },
+      { name: "title", label: "Описание", value: t?.title, required: true, maxlength: 128, placeholder: "Например, продукты на неделю" },
       { name: "amount", label: "Сумма, ₽", type: "number", step: "0.01", min: "0.01", value: t?.amount, required: true, placeholder: "0,00" },
       { name: "date", label: "Дата", type: "date", value: t?.date ?? today(), required: true },
       { name: "category_id", label: "Категория", type: "select", options: categoryOptions(cats), value: t?.category.id, required: true },
@@ -213,7 +245,7 @@ export async function renderTransactions(page, presetGroupId = null) {
         const created = await api.post("/transactions", data);
         toast(`Добавлено: ${created.title}, ${signedMoney(created.amount, created.kind)}`);
       }
-      await load();
+      await changed();
     }, t ? "Сохранить" : "Добавить");
   }
 
@@ -223,10 +255,16 @@ export async function renderTransactions(page, presetGroupId = null) {
     try {
       await api.del(`/transactions/${t.id}`);
       toast("Запись удалена");
-      await load();
+      await changed();
     } catch (err) {
       showError(err);
     }
+  }
+
+  // после изменений обновляем список, а на странице группы — ещё и итоги сверху
+  async function changed() {
+    if (onChange) onChange();
+    else await load();
   }
 
   async function exportAs(format) {
