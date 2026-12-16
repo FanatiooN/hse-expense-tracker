@@ -1262,6 +1262,15 @@ dialog::backdrop {
 
 /* ---------- адаптив ---------- */
 
+/* на узком экране таблицы с кнопками действий не помещались по ширине на 15–30px */
+@media (max-width: 1280px) {
+  .data th,
+  .data td {
+    padding-left: var(--s3);
+    padding-right: var(--s3);
+  }
+}
+
 @media (max-width: 1100px) {
   .metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));

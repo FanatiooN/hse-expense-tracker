@@ -62,15 +62,18 @@ const FIELDS = {
   title: "Описание",
 };
 
+// «больше/короче N …»: родительный падеж, 1, 21, 31 — единственное число
+const genitive = (n, one, many) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : many}`;
+
 const PATTERNS = [
   [/^Field required$/, () => "обязательное поле"],
-  [/^String should have at least (\d+) characters?$/, (n) => `не короче ${n} символов`],
-  [/^String should have at most (\d+) characters?$/, (n) => `не длиннее ${n} символов`],
+  [/^String should have at least (\d+) characters?$/, (n) => (n === "1" ? "не может быть пустым" : `не короче ${genitive(Number(n), "символа", "символов")}`)],
+  [/^String should have at most (\d+) characters?$/, (n) => `не длиннее ${genitive(Number(n), "символа", "символов")}`],
   [/^Input should be greater than (\S+)$/, (n) => `должно быть больше ${n}`],
   [/^Input should be greater than or equal to (\S+)$/, (n) => `не меньше ${n}`],
   [/^Input should be less than or equal to (\S+)$/, (n) => `не больше ${n}`],
-  [/^Decimal input should have no more than (\d+) digits? in total$/, (n) => `не больше ${n} цифр`],
-  [/^Decimal input should have no more than (\d+) decimal places?$/, (n) => `не больше ${n} знаков после запятой`],
+  [/^Decimal input should have no more than (\d+) digits? in total$/, (n) => `не больше ${genitive(Number(n), "цифры", "цифр")}`],
+  [/^Decimal input should have no more than (\d+) decimal places?$/, (n) => `не больше ${genitive(Number(n), "знака", "знаков")} после запятой`],
   [/^Input should be a valid (number|decimal|date|integer).*$/, () => "неверный формат"],
   [/^Value error, (.*)$/, (text) => translate(text)],
 ];

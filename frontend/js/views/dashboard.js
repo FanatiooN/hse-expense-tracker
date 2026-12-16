@@ -98,9 +98,15 @@ export async function renderDashboard(page) {
     ),
   );
 
+  // при вводе с клавиатуры change приходит на каждую часть даты (месяц, день, год),
+  // поэтому ждём паузу: иначе уходит запрос и ошибка на каждую промежуточную дату
+  let datesTimer;
   function onDates() {
     for (const b of presets.children) b.setAttribute("aria-pressed", "false");
-    if (fromInput.value && toInput.value) apply().catch(showError);
+    clearTimeout(datesTimer);
+    datesTimer = setTimeout(() => {
+      if (fromInput.value && toInput.value) apply().catch(showError);
+    }, 500);
   }
 
   function apply() {
