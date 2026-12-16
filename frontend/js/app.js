@@ -2,7 +2,7 @@
 
 import { api, setLogoutHandler, tokens, wsUrl } from "./api.js";
 import { loadMe, resetStore, setUnread, store } from "./store.js";
-import { h, showError, toast } from "./ui.js";
+import { APP_NAME, brand, h, showError, toast } from "./ui.js";
 import { renderAuth } from "./views/auth.js";
 import { renderCategories } from "./views/categories.js";
 import { renderDashboard } from "./views/dashboard.js";
@@ -15,13 +15,13 @@ import { renderTransactions } from "./views/transactions.js";
 const root = document.getElementById("app");
 
 const NAV = [
-  ["#/", "Обзор", "§1"],
-  ["#/transactions", "Транзакции", "§2"],
-  ["#/categories", "Категории", "§3"],
-  ["#/groups", "Группы", "§4"],
-  ["#/payments", "Платежи", "§5"],
-  ["#/notifications", "Уведомления", "§6"],
-  ["#/profile", "Профиль", "§7"],
+  ["#/", "Обзор"],
+  ["#/transactions", "Транзакции"],
+  ["#/categories", "Категории"],
+  ["#/groups", "Группы"],
+  ["#/payments", "Платежи"],
+  ["#/notifications", "Уведомления"],
+  ["#/profile", "Профиль"],
 ];
 
 const ROUTES = [
@@ -38,6 +38,7 @@ const ROUTES = [
 let main;
 let badge;
 let liveDot;
+let liveText;
 
 // ---------- WebSocket ----------
 
@@ -45,22 +46,27 @@ let socket = null;
 let retryDelay = 1000;
 let wsWanted = false;
 
+function setLive(on) {
+  liveDot?.classList.toggle("on", on);
+  if (liveText) liveText.textContent = on ? "уведомления онлайн" : "нет связи";
+}
+
 function connectWs() {
   wsWanted = true;
   if (!tokens.get()) return;
   socket = new WebSocket(wsUrl());
   socket.addEventListener("open", () => {
     retryDelay = 1000;
-    liveDot?.classList.add("on");
+    setLive(true);
   });
   socket.addEventListener("message", (event) => {
     const note = JSON.parse(event.data);
-    toast(`🔔 ${note.message}`, "note", 9000);
+    toast(note.message, "info", 9000, "Напоминание");
     setUnread(store.unread + 1);
     window.dispatchEvent(new CustomEvent("notification", { detail: note }));
   });
   socket.addEventListener("close", async (event) => {
-    liveDot?.classList.remove("on");
+    setLive(false);
     socket = null;
     if (!wsWanted) return;
     // 1008 — токен истёк: обычный запрос к API обновит его
@@ -79,10 +85,9 @@ function disconnectWs() {
 // ---------- оболочка ----------
 
 function renderBadge() {
-  if (badge) {
-    badge.textContent = store.unread > 99 ? "99+" : store.unread;
-    badge.hidden = store.unread === 0;
-  }
+  if (!badge) return;
+  badge.textContent = store.unread > 99 ? "99+" : store.unread;
+  badge.hidden = store.unread === 0;
 }
 
 async function refreshUnread() {
@@ -91,8 +96,9 @@ async function refreshUnread() {
 }
 
 function renderShell() {
-  badge = h("span", { class: "badge", hidden: true });
-  liveDot = h("span", { class: "live-dot", title: "Уведомления в реальном времени" });
+  badge = h("span", { class: "badge", hidden: true, "aria-label": "непрочитанные" });
+  liveDot = h("span", { class: "live", "aria-hidden": "true" });
+  liveText = h("span", {}, "подключение…");
   main = h("main", { class: "content", id: "content", tabindex: "-1" });
   const me = store.me;
   root.replaceChildren(
@@ -102,31 +108,21 @@ function renderShell() {
       h(
         "aside",
         { class: "sidebar" },
-        h(
-          "div",
-          { class: "brand" },
-          h("span", { class: "brand-mark" }, "₽"),
-          h("div", {}, h("strong", {}, "Книга учёта"), h("small", { class: "mono" }, "expense-tracker")),
-        ),
+        brand("тестовый стенд API"),
         h(
           "nav",
-          { class: "nav" },
-          NAV.map(([href, label, num]) =>
-            h(
-              "a",
-              { href, dataset: { route: href } },
-              h("span", { class: "nav-num mono" }, num),
-              h("span", {}, label),
-              href === "#/notifications" ? badge : null,
-            ),
+          { class: "nav", "aria-label": "Разделы" },
+          NAV.map(([href, label]) =>
+            h("a", { href, dataset: { route: href } }, h("span", {}, label), href === "#/notifications" ? badge : null),
           ),
         ),
         h(
           "div",
-          { class: "whoami" },
-          liveDot,
-          h("div", {}, h("strong", {}, `${me.first_name} ${me.last_name}`), h("small", { class: "mono" }, `@${me.login}`)),
-          h("button", { class: "btn ghost small", onclick: logout }, "Выйти"),
+          { class: "account" },
+          h("div", { class: "account-name", id: "account-name" }, `${me.first_name} ${me.last_name}`),
+          h("div", { class: "account-meta" }, `@${me.login}`),
+          h("div", { class: "account-meta" }, liveDot, liveText),
+          h("button", { class: "btn quiet sm", onclick: logout }, "Выйти"),
         ),
       ),
       main,
@@ -138,13 +134,21 @@ async function route() {
   if (!main) return;
   const hash = location.hash || "#/";
   const match = ROUTES.map(([re, view]) => [hash.match(re), view]).find(([m]) => m);
+  let title = "Страница не найдена";
   for (const link of root.querySelectorAll(".nav a")) {
     const r = link.dataset.route;
-    link.classList.toggle("active", r === "#/" ? hash === "#/" || hash === "" : hash.startsWith(r));
+    const active = r === "#/" ? hash === "#/" : hash.startsWith(r);
+    if (active) {
+      link.setAttribute("aria-current", "page");
+      title = link.firstChild.textContent;
+    } else {
+      link.removeAttribute("aria-current");
+    }
   }
-  main.replaceChildren(h("div", { class: "loading" }, "Загрузка…"));
+  document.title = `${title} · ${APP_NAME}`;
+  main.replaceChildren(h("p", { class: "loading" }, "Загрузка…"));
   if (!match) {
-    main.replaceChildren(h("p", {}, "Страница не найдена"));
+    main.replaceChildren(h("div", { class: "page" }, h("h1", {}, "Страница не найдена"), h("a", { href: "#/" }, "На обзор")));
     return;
   }
   const [m, view] = match;
@@ -152,7 +156,6 @@ async function route() {
   try {
     await view(container, ...m.slice(1));
     main.replaceChildren(container);
-    main.focus({ preventScroll: true });
   } catch (err) {
     main.replaceChildren(h("div", { class: "page" }, h("p", { class: "form-error" }, err.message)));
     if (err.status !== 401) showError(err);
@@ -182,6 +185,7 @@ function showAuth() {
   disconnectWs();
   resetStore();
   main = null;
+  document.title = `Вход · ${APP_NAME}`;
   renderAuth(root, () => {
     location.hash = "#/";
     start();
@@ -199,6 +203,12 @@ setLogoutHandler(() => {
     toast("Сессия истекла, войдите снова", "error");
     showAuth();
   }
+});
+
+// ссылка «К содержимому» не должна менять hash: маршрутизатор принял бы её за страницу
+document.querySelector(".skip-link").addEventListener("click", (e) => {
+  e.preventDefault();
+  document.getElementById("content")?.focus();
 });
 
 window.addEventListener("unread", renderBadge);

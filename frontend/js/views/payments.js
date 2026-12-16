@@ -2,20 +2,7 @@
 
 import { api } from "../api.js";
 import { categories, categoryOptions } from "../store.js";
-import {
-  confirmDialog,
-  empty,
-  fmtDate,
-  formDialog,
-  h,
-  money,
-  pager,
-  PERIOD_LABEL,
-  sectionHead,
-  showError,
-  toast,
-  today,
-} from "../ui.js";
+import { confirmDialog, empty, fmtDate, formDialog, h, money, pageHead, pager, PERIOD_LABEL, showError, toast, today } from "../ui.js";
 
 export async function renderPayments(page) {
   const cats = await categories();
@@ -23,31 +10,40 @@ export async function renderPayments(page) {
   const box = h("div");
 
   page.append(
-    sectionHead(
+    pageHead(
       "Регулярные платежи",
-      "Подписки, аренда, связь. Накануне даты платежа придёт уведомление; после этого дата сдвинется на период.",
-      h("button", { class: "btn primary", onclick: () => edit() }, "+ Новый платёж"),
+      "Подписки, аренда, связь. Накануне даты платежа придёт напоминание, после чего дата сдвинется на следующий период.",
+      [h("button", { class: "btn primary", onclick: () => edit() }, "Новый платёж")],
     ),
-    box,
+    h("section", { class: "panel" }, box),
   );
 
   async function load() {
     const data = await api.get("/regular-payments", { page: state.page, size: state.size });
     if (!data.items.length) {
-      box.replaceChildren(empty("Регулярных платежей нет"));
+      box.replaceChildren(empty("Регулярных платежей нет", "Добавьте платёж с датой «сегодня», чтобы увидеть напоминание через несколько секунд."));
       return;
     }
     box.replaceChildren(
       h(
         "div",
-        { class: "table-wrap" },
+        { class: "table-scroll" },
         h(
           "table",
-          { class: "ledger" },
+          { class: "data" },
           h(
             "thead",
             {},
-            h("tr", {}, h("th", {}, "Следующий платёж"), h("th", {}, "Название"), h("th", {}, "Категория"), h("th", {}, "Период"), h("th", {}, "Статус"), h("th", { class: "num" }, "Сумма"), h("th", {})),
+            h(
+              "tr",
+              {},
+              h("th", {}, "Платёж"),
+              h("th", {}, "Периодичность"),
+              h("th", {}, "Следующая дата"),
+              h("th", { class: "r" }, "Сумма"),
+              h("th", {}, "Напоминания"),
+              h("th", {}, h("span", { class: "sr-only" }, "Действия")),
+            ),
           ),
           h(
             "tbody",
@@ -55,27 +51,31 @@ export async function renderPayments(page) {
             data.items.map((p) =>
               h(
                 "tr",
-                { class: p.is_active ? "expense" : "" },
-                h("td", { class: "mono" }, fmtDate(p.next_date)),
-                h("td", {}, p.title),
-                h("td", {}, h("span", { class: "tag expense" }, p.category.name)),
+                {},
+                h("td", { class: "clip" }, h("span", { title: p.title }, p.title), h("span", { class: "sub" }, p.category.name)),
                 h("td", {}, PERIOD_LABEL[p.period]),
+                h("td", { class: "num" }, fmtDate(p.next_date)),
+                h("td", { class: "r num amount" }, money(p.amount)),
                 h(
                   "td",
                   {},
                   h(
                     "button",
-                    { class: `tag ${p.is_active ? "income" : ""}`, style: "cursor:pointer", title: "Переключить", onclick: () => toggle(p) },
-                    p.is_active ? "● активен" : "○ на паузе",
+                    {
+                      class: `chip ${p.is_active ? "income" : ""}`,
+                      type: "button",
+                      "aria-pressed": String(p.is_active),
+                      title: p.is_active ? "Нажмите, чтобы приостановить" : "Нажмите, чтобы включить",
+                      onclick: () => toggle(p),
+                    },
+                    p.is_active ? "Включены" : "На паузе",
                   ),
                 ),
-                h("td", { class: "num neg" }, money(p.amount)),
                 h(
                   "td",
-                  { class: "actions-cell" },
-                  h("button", { class: "btn ghost small", onclick: () => edit(p) }, "Изменить"),
-                  " ",
-                  h("button", { class: "btn ghost small", onclick: () => remove(p) }, "Удалить"),
+                  { class: "row-actions" },
+                  h("button", { class: "btn quiet sm", onclick: () => edit(p), "aria-label": `Изменить «${p.title}»` }, "Изменить"),
+                  h("button", { class: "btn quiet sm danger-text", onclick: () => remove(p), "aria-label": `Удалить «${p.title}»` }, "Удалить"),
                 ),
               ),
             ),
@@ -91,31 +91,36 @@ export async function renderPayments(page) {
 
   function edit(p) {
     const fields = [
-      { name: "title", label: "Название", value: p?.title, required: true, placeholder: "Интернет" },
-      { name: "amount", label: "Сумма", type: "number", step: "0.01", min: "0.01", value: p?.amount, required: true },
-      { name: "category_id", label: "Категория (только расходы)", type: "select", options: categoryOptions(cats, "expense"), value: p?.category.id },
-      { name: "period", label: "Период", type: "select", options: Object.entries(PERIOD_LABEL), value: p?.period ?? "monthly" },
+      { name: "title", label: "Название", value: p?.title, required: true, placeholder: "Например, интернет" },
+      { name: "amount", label: "Сумма, ₽", type: "number", step: "0.01", min: "0.01", value: p?.amount, required: true, placeholder: "0,00" },
+      { name: "category_id", label: "Категория", type: "select", options: categoryOptions(cats, "expense"), value: p?.category.id, hint: "Только категории расходов." },
+      { name: "period", label: "Периодичность", type: "select", options: Object.entries(PERIOD_LABEL), value: p?.period ?? "monthly" },
       { name: "next_date", label: "Дата платежа", type: "date", min: today(), value: p?.next_date ?? today(), required: true },
     ];
-    formDialog(p ? "Изменить платёж" : "Новый регулярный платёж", fields, async (data) => {
-      data.category_id = Number(data.category_id);
-      if (p) {
-        // дату отправляем, только если её поменяли: прошедшую дату API не примет
-        if (data.next_date === p.next_date) delete data.next_date;
-        await api.patch(`/regular-payments/${p.id}`, data);
-        toast("Платёж обновлён, напоминание переставлено", "success");
-      } else {
-        await api.post("/regular-payments", data);
-        toast("Платёж создан, напоминание запланировано", "success");
-      }
-      await load();
-    });
+    formDialog(
+      p ? "Изменить платёж" : "Новый платёж",
+      fields,
+      async (data) => {
+        data.category_id = Number(data.category_id);
+        if (p) {
+          // дату отправляем, только если её поменяли: прошедшую дату API не примет
+          if (data.next_date === p.next_date) delete data.next_date;
+          await api.patch(`/regular-payments/${p.id}`, data);
+          toast("Платёж сохранён, напоминание переставлено");
+        } else {
+          await api.post("/regular-payments", data);
+          toast("Платёж добавлен, напоминание запланировано");
+        }
+        await load();
+      },
+      p ? "Сохранить" : "Добавить",
+    );
   }
 
   async function toggle(p) {
     try {
       await api.patch(`/regular-payments/${p.id}`, { is_active: !p.is_active });
-      toast(p.is_active ? "Напоминания приостановлены" : "Напоминания включены", "success");
+      toast(p.is_active ? `Напоминания по «${p.title}» на паузе` : `Напоминания по «${p.title}» включены`);
       await load();
     } catch (err) {
       showError(err);
@@ -123,10 +128,10 @@ export async function renderPayments(page) {
   }
 
   async function remove(p) {
-    if (!(await confirmDialog(`Удалить платёж «${p.title}»?`))) return;
+    if (!(await confirmDialog("Удалить платёж?", `«${p.title}» и его напоминания удалятся. Действие нельзя отменить.`))) return;
     try {
       await api.del(`/regular-payments/${p.id}`);
-      toast("Платёж удалён", "success");
+      toast("Платёж удалён");
       await load();
     } catch (err) {
       showError(err);

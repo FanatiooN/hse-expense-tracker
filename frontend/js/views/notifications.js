@@ -2,18 +2,15 @@
 
 import { api } from "../api.js";
 import { setUnread } from "../store.js";
-import { empty, fmtDateTime, h, pager, sectionHead, showError, toast } from "../ui.js";
-import { tabs } from "./dashboard.js";
+import { empty, fmtDateTime, h, pageHead, pager, segmented, showError, toast } from "../ui.js";
 
 export async function renderNotifications(page) {
   const state = { page: 1, size: 20, filter: "" };
-  const box = h("div", { class: "grid" });
+  const box = h("div");
 
   page.append(
-    sectionHead(
-      "Уведомления",
-      "Напоминания о регулярных платежах. Новые появляются здесь сразу, без перезагрузки.",
-      tabs(
+    pageHead("Уведомления", "Напоминания о регулярных платежах. Новые появляются сразу, без перезагрузки страницы.", [
+      segmented(
         [
           ["", "Все"],
           ["false", "Непрочитанные"],
@@ -25,39 +22,48 @@ export async function renderNotifications(page) {
           state.page = 1;
           return load();
         },
+        "Показать",
       ),
-      h("button", { class: "btn ghost", onclick: readAll }, "Прочитать все"),
-    ),
-    box,
+      h("button", { class: "btn", onclick: readAll }, "Прочитать все"),
+    ]),
+    h("section", { class: "panel" }, box),
   );
 
   async function load() {
     const data = await api.get("/notifications", { is_read: state.filter, page: state.page, size: state.size });
-    const children = data.items.length ? data.items.map(item) : [empty("Уведомлений нет")];
-    if (data.total > state.size) {
-      children.push(
-        pager(data, (n) => {
-          state.page = n;
-          load().catch(showError);
-        }),
-      );
+    if (!data.items.length) {
+      box.replaceChildren(empty("Уведомлений нет", "Они появятся накануне даты регулярного платежа."));
+      return;
     }
-    box.replaceChildren(...children);
+    box.replaceChildren(
+      h("ul", { class: "list" }, data.items.map(item)),
+      data.total > state.size
+        ? pager(data, (n) => {
+            state.page = n;
+            load().catch(showError);
+          })
+        : null,
+    );
   }
 
   function item(n) {
     return h(
-      "article",
-      { class: `note ${n.is_read ? "read" : ""}` },
-      h("div", {}, h("p", {}, n.message), h("span", { class: "note-time mono" }, fmtDateTime(n.created_at))),
-      n.is_read ? h("span", { class: "muted" }, "прочитано") : h("button", { class: "btn ghost small", onclick: () => read(n) }, "Прочитано"),
+      "li",
+      { class: n.is_read ? "" : "unread" },
+      h(
+        "div",
+        { class: "main" },
+        h("div", { class: "notice-text" }, n.is_read ? null : h("span", { class: "unread-dot", "aria-label": "не прочитано" }), n.message),
+        h("div", { class: "sub" }, fmtDateTime(n.created_at)),
+      ),
+      n.is_read ? null : h("div", { class: "side" }, h("button", { class: "btn quiet sm", onclick: () => read(n) }, "Прочитано")),
     );
   }
 
   async function read(n) {
     try {
       await api.post(`/notifications/${n.id}/read`);
-      await syncUnread();
+      setUnread((await api.get("/notifications", { is_read: false, size: 1 })).total);
       await load();
     } catch (err) {
       showError(err);
@@ -67,16 +73,12 @@ export async function renderNotifications(page) {
   async function readAll() {
     try {
       const { updated } = await api.post("/notifications/read-all");
-      toast(`Отмечено прочитанными: ${updated}`, "success");
+      toast(updated ? `Отмечено прочитанными: ${updated}` : "Непрочитанных нет");
       setUnread(0);
       await load();
     } catch (err) {
       showError(err);
     }
-  }
-
-  async function syncUnread() {
-    setUnread((await api.get("/notifications", { is_read: false, size: 1 })).total);
   }
 
   // новое уведомление по WebSocket — обновляем список, если экран открыт

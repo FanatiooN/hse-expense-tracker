@@ -18,57 +18,66 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
-const moneyFmt = new Intl.NumberFormat("ru-RU", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+// ---------- форматирование ----------
+
+const moneyFmt = new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dateFmt = new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
+const shortDateFmt = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" });
+const dateTimeFmt = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export const money = (value) => moneyFmt.format(Number(value || 0));
 
-export function signedMoney(value, kind) {
-  return (kind === "income" ? "+" : "−") + money(value);
-}
+const pctFmt = new Intl.NumberFormat("ru-RU", { style: "percent", maximumFractionDigits: 1 });
+export const pct = (value) => pctFmt.format(Number(value) / 100);
 
-export function fmtDate(iso) {
-  if (!iso) return "";
-  const [y, m, d] = iso.slice(0, 10).split("-");
-  return `${d}.${m}.${y}`;
-}
+export const signedMoney = (value, kind) => (kind === "income" ? "+" : "−") + money(value);
 
-export function fmtDateTime(iso) {
-  return new Date(iso).toLocaleString("ru-RU", {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+// дата из API приходит как YYYY-MM-DD: разбираем без часового пояса
+const parseDate = (iso) => {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
 
-export function today() {
-  const d = new Date();
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-}
+export const fmtDate = (iso) => (iso ? dateFmt.format(parseDate(iso)) : "");
+export const fmtShortDate = (iso) => (iso ? shortDateFmt.format(parseDate(iso)).replace(".", "") : "");
+export const fmtDateTime = (iso) => dateTimeFmt.format(new Date(iso)).replace(".", "");
+
+const isoDate = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+export const today = () => isoDate(new Date());
 
 export function monthBounds(offset = 0) {
   const now = new Date();
-  const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-  const last = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0);
-  const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  return [iso(first), iso(last)];
+  return [
+    isoDate(new Date(now.getFullYear(), now.getMonth() + offset, 1)),
+    isoDate(new Date(now.getFullYear(), now.getMonth() + offset + 1, 0)),
+  ];
 }
 
-export const KIND_LABEL = { income: "Доход", expense: "Расход" };
-export const PERIOD_LABEL = { monthly: "Ежемесячно", weekly: "Еженедельно" };
+export function plural(n, one, few, many) {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return one;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+  return many;
+}
 
-// ---------- уведомления на экране ----------
+export const PERIOD_LABEL = { monthly: "Каждый месяц", weekly: "Каждую неделю" };
 
-export function toast(message, type = "info", timeout = 4500) {
-  const box = document.getElementById("toasts");
-  const item = h("div", { class: `toast toast-${type}`, role: "status" }, message);
-  box.append(item);
+// ---------- всплывающие сообщения ----------
+
+export function toast(message, type = "info", timeout = 4500, title = null) {
+  const item = h(
+    "div",
+    { class: `toast ${type}`, role: type === "error" ? "alert" : "status" },
+    title && h("span", { class: "toast-title" }, title),
+    h("span", {}, message),
+  );
+  document.getElementById("toasts").append(item);
   setTimeout(() => {
     item.classList.add("leaving");
-    item.addEventListener("animationend", () => item.remove());
+    // при отключённой анимации animationend не придёт, поэтому убираем по таймеру
+    setTimeout(() => item.remove(), 200);
   }, timeout);
 }
 
@@ -76,22 +85,22 @@ export function showError(err) {
   toast(err?.message || String(err), "error", 6500);
 }
 
-// ---------- модальные окна ----------
+// ---------- диалоги ----------
 
-export function modal(title, content, { wide = false } = {}) {
+export function modal(title, content) {
   const dialog = h(
     "dialog",
-    { class: wide ? "modal wide" : "modal" },
+    { class: "modal", "aria-labelledby": "modal-title" },
     h(
-      "header",
+      "div",
       { class: "modal-head" },
-      h("h3", {}, title),
+      h("h2", { id: "modal-title" }, title),
       h("button", { class: "icon-btn", type: "button", "aria-label": "Закрыть", onclick: () => close() }, "×"),
     ),
     h("div", { class: "modal-body" }, content),
   );
   function close() {
-    dialog.close();
+    if (dialog.open) dialog.close();
     dialog.remove();
   }
   dialog.addEventListener("cancel", (e) => {
@@ -103,47 +112,47 @@ export function modal(title, content, { wide = false } = {}) {
   return { dialog, close };
 }
 
-export function confirmDialog(text, okLabel = "Удалить") {
+export function confirmDialog(title, text, okLabel = "Удалить") {
   return new Promise((resolve) => {
-    const { close } = modal(
-      "Подтверждение",
+    const ok = h("button", { class: "btn danger", type: "button", onclick: () => done(true) }, okLabel);
+    const { dialog, close } = modal(
+      title,
       h(
         "div",
-        { class: "confirm" },
-        h("p", {}, text),
-        h(
-          "div",
-          { class: "actions" },
-          h("button", { class: "btn ghost", type: "button", onclick: () => done(false) }, "Отмена"),
-          h("button", { class: "btn danger", type: "button", onclick: () => done(true) }, okLabel),
-        ),
+        { class: "form" },
+        h("p", { class: "muted" }, text),
+        h("div", { class: "actions" }, h("button", { class: "btn", type: "button", onclick: () => done(false) }, "Отмена"), ok),
       ),
     );
+    // закрытие крестиком или Escape — это отказ
+    dialog.addEventListener("close", () => resolve(false), { once: true });
+    ok.focus();
     function done(result) {
-      close();
       resolve(result);
+      close();
     }
   });
 }
 
 /**
- * Форма в модальном окне. fields: [{name, label, type, value, options, required, ...}].
- * onSubmit получает объект значений; ошибка API показывается внутри формы.
+ * Форма в диалоге. fields: [{name, label, type, value, options, required, hint, ...}].
+ * onSubmit получает объект значений; ошибку API показываем внутри формы, введённое не теряется.
  */
 export function formDialog(title, fields, onSubmit, submitLabel = "Сохранить") {
-  const error = h("p", { class: "form-error", hidden: true });
+  const error = h("p", { class: "form-error", role: "alert", hidden: true });
+  const submit = h("button", { class: "btn primary", type: "submit" }, submitLabel);
   const form = h(
     "form",
     { class: "form" },
     fields.map(field),
     error,
-    h("div", { class: "actions" }, h("button", { class: "btn primary", type: "submit" }, submitLabel)),
+    h("div", { class: "actions" }, h("button", { class: "btn", type: "button", onclick: () => close() }, "Отмена"), submit),
   );
   const { close } = modal(title, form);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const button = form.querySelector("[type=submit]");
-    button.disabled = true;
+    submit.disabled = true;
+    submit.textContent = "Сохранение…";
     error.hidden = true;
     try {
       await onSubmit(readForm(form, fields));
@@ -152,7 +161,8 @@ export function formDialog(title, fields, onSubmit, submitLabel = "Сохран�
       error.textContent = err.message;
       error.hidden = false;
     } finally {
-      button.disabled = false;
+      submit.disabled = false;
+      submit.textContent = submitLabel;
     }
   });
   form.querySelector("input, select")?.focus();
@@ -165,8 +175,9 @@ export function field(f) {
     control = h(
       "select",
       { name: f.name, required: f.required },
-      f.options.map(([value, label]) =>
-        h("option", { value, selected: String(value) === String(f.value ?? "") }, label),
+      f.options.map((o) =>
+        // элемент { group, options } — группа вариантов в списке
+        o.group ? h("optgroup", { label: o.group }, o.options.map((x) => option(x, f.value))) : option(o, f.value),
       ),
     );
   } else if (f.type === "checkbox") {
@@ -179,48 +190,115 @@ export function field(f) {
       required: f.required,
       min: f.min,
       step: f.step,
+      inputmode: f.type === "number" ? "decimal" : null,
       placeholder: f.placeholder || "",
       autocomplete: f.autocomplete || "off",
+      spellcheck: f.type === "password" || f.name === "login" ? "false" : null,
     });
   }
-  return h("label", { class: f.type === "checkbox" ? "field check" : "field" }, h("span", {}, f.label), control);
+  return h(
+    "label",
+    { class: f.type === "checkbox" ? "field check" : "field" },
+    h("span", {}, f.label),
+    control,
+    f.hint && h("small", { class: "hint" }, f.hint),
+  );
+}
+
+function option([value, label], current) {
+  return h("option", { value, selected: String(value) === String(current ?? "") }, label);
 }
 
 export function readForm(form, fields) {
   const data = {};
   for (const f of fields) {
     const el = form.elements[f.name];
-    if (f.type === "checkbox") data[f.name] = el.checked;
-    else if (f.type === "number" && f.integer) data[f.name] = el.value === "" ? null : Number(el.value);
-    else data[f.name] = el.value === "" ? null : el.value;
+    data[f.name] = f.type === "checkbox" ? el.checked : el.value === "" ? null : el.value;
   }
   return data;
 }
 
-// ---------- прочее ----------
+// ---------- раскладка ----------
+
+export const APP_NAME = "Учёт расходов";
+
+export function brand(sub) {
+  return h(
+    "div",
+    { class: "brand" },
+    h("span", { class: "brand-mark", "aria-hidden": "true" }, "₽"),
+    h("div", {}, h("div", { class: "brand-name" }, APP_NAME), h("div", { class: "brand-sub" }, sub)),
+  );
+}
+
+export function pageHead(title, desc, actions = [], crumbs = null) {
+  return h(
+    "header",
+    { class: "page-head" },
+    h("div", {}, crumbs, h("h1", {}, title), desc && h("p", { class: "desc" }, desc)),
+    h("div", { class: "actions" }, actions),
+  );
+}
+
+/** Панель с заголовком. body: false — содержимое вплотную к краям (таблицы, списки). */
+export function panel({ title, count, extra, body = true }, ...children) {
+  return h(
+    "section",
+    { class: "panel" },
+    title &&
+      h(
+        "div",
+        { class: "panel-head" },
+        h("h2", {}, title, count !== undefined && h("span", { class: "count num" }, count)),
+        extra,
+      ),
+    body ? h("div", { class: "panel-body" }, children) : children,
+  );
+}
+
+export function segmented(options, current, onChange, label) {
+  const box = h("div", { class: "segmented", role: "group", "aria-label": label });
+  for (const [value, text] of options) {
+    box.append(
+      h(
+        "button",
+        {
+          type: "button",
+          "aria-pressed": String(value === current),
+          onclick: (e) => {
+            for (const b of box.children) b.setAttribute("aria-pressed", "false");
+            e.currentTarget.setAttribute("aria-pressed", "true");
+            Promise.resolve(onChange(value)).catch(showError);
+          },
+        },
+        text,
+      ),
+    );
+  }
+  return box;
+}
 
 export function pager(page, onChange) {
   const pages = Math.max(1, Math.ceil(page.total / page.size));
+  const first = (page.page - 1) * page.size + 1;
+  const last = Math.min(page.page * page.size, page.total);
   return h(
-    "nav",
-    { class: "pager" },
-    h("button", { class: "btn ghost small", disabled: page.page <= 1, onclick: () => onChange(page.page - 1) }, "← Назад"),
-    h("span", { class: "mono" }, `стр. ${page.page} из ${pages} · всего ${page.total}`),
-    h("button", { class: "btn ghost small", disabled: page.page >= pages, onclick: () => onChange(page.page + 1) }, "Вперёд →"),
+    "div",
+    { class: "panel-foot" },
+    h("span", { class: "num" }, `${first}–${last} из ${page.total}`),
+    pages > 1 &&
+      h(
+        "div",
+        { class: "actions" },
+        h("button", { class: "btn quiet sm", disabled: page.page <= 1, onclick: () => onChange(page.page - 1) }, "Назад"),
+        h("span", { class: "num" }, `${page.page} / ${pages}`),
+        h("button", { class: "btn quiet sm", disabled: page.page >= pages, onclick: () => onChange(page.page + 1) }, "Вперёд"),
+      ),
   );
 }
 
-export function empty(text) {
-  return h("div", { class: "empty" }, h("span", { class: "empty-mark" }, "∅"), h("p", {}, text));
-}
-
-export function sectionHead(title, subtitle, ...actions) {
-  return h(
-    "header",
-    { class: "section-head" },
-    h("div", {}, h("h2", {}, title), subtitle && h("p", { class: "muted" }, subtitle)),
-    h("div", { class: "actions" }, actions),
-  );
+export function empty(title, text = null) {
+  return h("div", { class: "empty" }, h("strong", {}, title), text && h("p", {}, text));
 }
 
 export async function downloadResponse(response, fallbackName) {

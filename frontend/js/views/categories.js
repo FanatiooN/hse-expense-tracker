@@ -2,16 +2,16 @@
 
 import { api } from "../api.js";
 import { categories } from "../store.js";
-import { confirmDialog, empty, formDialog, h, sectionHead, showError, toast } from "../ui.js";
+import { confirmDialog, empty, formDialog, h, pageHead, panel, showError, toast } from "../ui.js";
 
 export async function renderCategories(page) {
-  const lists = h("div", { class: "grid cols-2" });
+  const lists = h("div", { class: "cols" });
 
   page.append(
-    sectionHead(
+    pageHead(
       "Категории",
-      "Системные категории общие для всех. Свои можно переименовать или удалить, если они нигде не используются.",
-      h("button", { class: "btn primary", onclick: () => create() }, "+ Своя категория"),
+      "Системные категории есть у всех. Свои можно переименовать, а удалить — пока они не используются в записях.",
+      [h("button", { class: "btn primary", onclick: create }, "Новая категория")],
     ),
     lists,
   );
@@ -22,32 +22,31 @@ export async function renderCategories(page) {
   }
 
   function column(title, items) {
-    return h(
-      "section",
-      { class: "card" },
-      h("h3", {}, title),
-      items.length
+    // свои категории — сверху, их чаще ищут
+    const sorted = [...items].sort((a, b) => a.is_system - b.is_system || a.name.localeCompare(b.name, "ru"));
+    return panel(
+      { title, count: items.length, body: false },
+      sorted.length
         ? h(
             "ul",
-            { class: "members" },
-            items.map((c) =>
+            { class: "list" },
+            sorted.map((c) =>
               h(
                 "li",
                 {},
-                h("span", {}, c.name, " ", c.is_system ? h("span", { class: "tag" }, "системная") : h("span", { class: `tag ${c.kind}` }, "своя")),
+                h("div", { class: "main" }, h("div", {}, c.name), h("div", { class: "sub" }, c.is_system ? "системная" : "своя")),
                 c.is_system
                   ? null
                   : h(
-                      "span",
-                      {},
-                      h("button", { class: "btn ghost small", onclick: () => rename(c) }, "Переименовать"),
-                      " ",
-                      h("button", { class: "btn ghost small", onclick: () => remove(c) }, "Удалить"),
+                      "div",
+                      { class: "side" },
+                      h("button", { class: "btn quiet sm", onclick: () => rename(c), "aria-label": `Переименовать «${c.name}»` }, "Переименовать"),
+                      h("button", { class: "btn quiet sm danger-text", onclick: () => remove(c), "aria-label": `Удалить «${c.name}»` }, "Удалить"),
                     ),
               ),
             ),
           )
-        : empty("Нет категорий"),
+        : empty("Категорий нет"),
     );
   }
 
@@ -55,14 +54,15 @@ export async function renderCategories(page) {
     formDialog(
       "Новая категория",
       [
-        { name: "name", label: "Название", required: true },
+        { name: "name", label: "Название", required: true, placeholder: "Например, хобби" },
         { name: "kind", label: "Тип", type: "select", options: [["expense", "Расход"], ["income", "Доход"]] },
       ],
       async (data) => {
         await api.post("/categories", data);
-        toast("Категория создана", "success");
+        toast(`Категория «${data.name}» создана`);
         await load(true);
       },
+      "Создать",
     );
   }
 
@@ -74,10 +74,10 @@ export async function renderCategories(page) {
   }
 
   async function remove(c) {
-    if (!(await confirmDialog(`Удалить категорию «${c.name}»?`))) return;
+    if (!(await confirmDialog("Удалить категорию?", `«${c.name}» исчезнет из списка. Действие нельзя отменить.`))) return;
     try {
       await api.del(`/categories/${c.id}`);
-      toast("Категория удалена", "success");
+      toast("Категория удалена");
       await load(true);
     } catch (err) {
       showError(err);

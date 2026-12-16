@@ -11,17 +11,86 @@ export class ApiError extends Error {
   }
 }
 
+// API отвечает по-английски, интерфейс переводит известные сообщения
+const MESSAGES = {
+  "Category already exists": "Такая категория уже есть",
+  "Category is in use": "Категория используется в записях или платежах",
+  "Category not found": "Категория не найдена",
+  "Group not found": "Группа не найдена",
+  "Incorrect login or password": "Неверный логин или пароль",
+  "Invalid token": "Сессия недействительна, войдите снова",
+  "Login already taken": "Этот логин уже занят",
+  "Member not found": "Участник не найден",
+  "New password must differ from the old one": "Новый пароль должен отличаться от текущего",
+  "Not authenticated": "Нужно войти",
+  "Nothing to update": "Нечего сохранять: ничего не изменилось",
+  "Notification not found": "Уведомление не найдено",
+  "Old password is incorrect": "Текущий пароль указан неверно",
+  "Only the group owner can do this": "Это может сделать только владелец группы",
+  "Owner cannot leave the group, delete it instead": "Владелец не может выйти из группы, её можно только удалить",
+  "Password must contain a letter and a digit": "В пароле должна быть хотя бы одна буква и одна цифра",
+  "Refresh token revoked": "Сессия завершена, войдите снова",
+  "Regular payment must use an expense category": "Для регулярного платежа нужна категория расходов",
+  "Regular payment not found": "Платёж не найден",
+  "System categories cannot be changed": "Системные категории изменить нельзя",
+  "Transaction not found": "Запись не найдена",
+  "User is already a member": "Пользователь уже в группе",
+  "User not found": "Пользователь не найден",
+  "date_from must not be later than date_to": "Начальная дата позже конечной",
+  "min_amount must not exceed max_amount": "Сумма «от» больше суммы «до»",
+  "next_date must not be in the past": "Дата платежа не может быть в прошлом",
+};
+
+const FIELDS = {
+  amount: "Сумма",
+  category_id: "Категория",
+  date: "Дата",
+  date_from: "С даты",
+  date_to: "По дату",
+  first_name: "Имя",
+  last_name: "Фамилия",
+  login: "Логин",
+  max_amount: "Сумма до",
+  min_amount: "Сумма от",
+  name: "Название",
+  new_password: "Новый пароль",
+  next_date: "Дата платежа",
+  old_password: "Текущий пароль",
+  password: "Пароль",
+  title: "Описание",
+};
+
+const PATTERNS = [
+  [/^Field required$/, () => "обязательное поле"],
+  [/^String should have at least (\d+) characters?$/, (n) => `не короче ${n} символов`],
+  [/^String should have at most (\d+) characters?$/, (n) => `не длиннее ${n} символов`],
+  [/^Input should be greater than (\S+)$/, (n) => `должно быть больше ${n}`],
+  [/^Input should be greater than or equal to (\S+)$/, (n) => `не меньше ${n}`],
+  [/^Input should be a valid (number|decimal|date|integer).*$/, () => "неверный формат"],
+  [/^Value error, (.*)$/, (text) => translate(text)],
+];
+
+function translate(text) {
+  if (MESSAGES[text]) return MESSAGES[text];
+  for (const [re, fn] of PATTERNS) {
+    const m = re.exec(text);
+    if (m) return fn(...m.slice(1));
+  }
+  return text;
+}
+
 // FastAPI отдаёт detail строкой или списком ошибок валидации
 function formatDetail(detail) {
   if (Array.isArray(detail)) {
     return detail
       .map((e) => {
-        const field = (e.loc || []).filter((p) => p !== "body" && p !== "query").join(".");
-        return field ? `${field}: ${e.msg}` : e.msg;
+        const name = (e.loc || []).filter((p) => p !== "body" && p !== "query").at(-1);
+        const msg = translate(e.msg);
+        return name ? `${FIELDS[name] ?? name}: ${msg}` : msg;
       })
       .join("; ");
   }
-  return typeof detail === "string" ? detail : "Неизвестная ошибка";
+  return typeof detail === "string" ? translate(detail) : "Неизвестная ошибка";
 }
 
 export const tokens = {

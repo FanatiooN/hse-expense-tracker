@@ -34,8 +34,12 @@ export function resetStore() {
   Object.assign(store, { me: null, categories: null, groups: null, unread: 0 });
 }
 
+// варианты для выпадающего списка; без kind — две группы: расходы и доходы
 export function categoryOptions(list, kind) {
-  return list
-    .filter((c) => !kind || c.kind === kind)
-    .map((c) => [c.id, `${c.name}${kind ? "" : c.kind === "income" ? " · доход" : " · расход"}`]);
+  const pick = (k) => list.filter((c) => c.kind === k).map((c) => [c.id, c.name]);
+  if (kind) return pick(kind);
+  return [
+    { group: "Расходы", options: pick("expense") },
+    { group: "Доходы", options: pick("income") },
+  ];
 }

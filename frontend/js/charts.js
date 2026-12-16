@@ -1,8 +1,9 @@
-// Простые SVG-диаграммы без внешних библиотек.
+// Графики без внешних библиотек: рейтинг категорий и столбики по периодам.
 
-import { h, money } from "./ui.js";
+import { h, money, pct } from "./ui.js";
 
 const NS = "http://www.w3.org/2000/svg";
+const compact = new Intl.NumberFormat("ru-RU", { notation: "compact", maximumFractionDigits: 1 });
 
 function s(tag, attrs = {}, ...children) {
   const el = document.createElementNS(NS, tag);
@@ -11,96 +12,121 @@ function s(tag, attrs = {}, ...children) {
   return el;
 }
 
-// Палитра «чернил»: от тёмного к светлому, хорошо различима на бумажном фоне
-export const PALETTE = ["#1f4d3a", "#b4532a", "#2f5d8a", "#c59a2e", "#7a3b5c", "#4f7f5f", "#8a6a4f", "#5b6770", "#a33b3b", "#6f8f2f"];
-
-/** Кольцевая диаграмма долей. items: [{name, total, share}] */
-export function donut(items, centerLabel) {
-  const size = 220;
-  const r = 84;
-  const stroke = 30;
-  const c = 2 * Math.PI * r;
-  const svg = s("svg", { viewBox: `0 0 ${size} ${size}`, class: "donut", role: "img" });
-  svg.append(s("circle", { cx: size / 2, cy: size / 2, r, fill: "none", stroke: "var(--rule)", "stroke-width": stroke }));
-
-  let offset = 0;
-  items.forEach((item, i) => {
-    const length = (item.share / 100) * c;
-    const arc = s("circle", {
-      cx: size / 2,
-      cy: size / 2,
-      r,
-      fill: "none",
-      stroke: PALETTE[i % PALETTE.length],
-      "stroke-width": stroke,
-      "stroke-dasharray": `${Math.max(length - 1.5, 0)} ${c}`,
-      "stroke-dashoffset": -offset,
-      transform: `rotate(-90 ${size / 2} ${size / 2})`,
-      class: "arc",
-      style: `animation-delay:${i * 70}ms`,
-    });
-    arc.append(s("title", {}, `${item.name}: ${money(item.total)} (${item.share}%)`));
-    svg.append(arc);
-    offset += length;
-  });
-  svg.append(
-    s("text", { x: size / 2, y: size / 2 - 4, "text-anchor": "middle", class: "donut-value" }, centerLabel[0]),
-    s("text", { x: size / 2, y: size / 2 + 18, "text-anchor": "middle", class: "donut-caption" }, centerLabel[1]),
-  );
-
-  const legend = h(
-    "ul",
-    { class: "legend" },
-    items.map((item, i) =>
-      h(
-        "li",
-        {},
-        h("span", { class: "swatch", style: `background:${PALETTE[i % PALETTE.length]}` }),
-        h("span", { class: "legend-name" }, item.name),
-        h("span", { class: "mono legend-value" }, `${item.share}%`),
-      ),
-    ),
-  );
-  return h("div", { class: "donut-wrap" }, svg, legend);
-}
-
-/** Столбики доходов и расходов по периодам. points: [{period_start, income, expense}] */
-export function bars(points, labelOf) {
-  const height = 200;
-  const pad = { top: 12, bottom: 28, left: 8, right: 8 };
-  const group = 46;
-  const width = Math.max(320, pad.left + pad.right + points.length * group);
-  const max = Math.max(1, ...points.flatMap((p) => [Number(p.income), Number(p.expense)]));
-  const scale = (v) => (Number(v) / max) * (height - pad.top - pad.bottom);
-  const svg = s("svg", { viewBox: `0 0 ${width} ${height}`, class: "bars", preserveAspectRatio: "xMinYMid meet" });
-  // мало столбиков — растягиваем на ширину карточки, много — прокрутка
-  svg.style.width = points.length > 8 ? `${width}px` : "100%";
-
-  for (let i = 1; i <= 3; i++) {
-    const y = pad.top + ((height - pad.top - pad.bottom) * i) / 4;
-    svg.append(s("line", { x1: 0, x2: width, y1: y, y2: y, class: "gridline" }));
+/**
+ * Категории по убыванию суммы с долей от итога.
+ * Вместо кольца — полосы: при десятке категорий их легче сравнивать.
+ */
+export function rank(items, kind, total, limit = 7) {
+  let rows = items;
+  if (items.length > limit) {
+    const rest = items.slice(limit - 1);
+    rows = [
+      ...items.slice(0, limit - 1),
+      {
+        name: `Остальные (${rest.length})`,
+        total: rest.reduce((sum, i) => sum + Number(i.total), 0),
+        share: Math.round(rest.reduce((sum, i) => sum + Number(i.share), 0) * 10) / 10,
+      },
+    ];
   }
-  points.forEach((p, i) => {
-    const x = pad.left + i * group + 8;
-    const base = height - pad.bottom;
-    const inc = scale(p.income);
-    const exp = scale(p.expense);
-    const incBar = s("rect", { x, y: base - inc, width: 13, height: inc, class: "bar income", style: `animation-delay:${i * 40}ms` });
-    incBar.append(s("title", {}, `Доходы: ${money(p.income)}`));
-    const expBar = s("rect", { x: x + 15, y: base - exp, width: 13, height: exp, class: "bar expense", style: `animation-delay:${i * 40 + 20}ms` });
-    expBar.append(s("title", {}, `Расходы: ${money(p.expense)}`));
-    svg.append(incBar, expBar, s("text", { x: x + 14, y: height - 9, "text-anchor": "middle", class: "axis" }, labelOf(p.period_start)));
-  });
-  svg.append(s("line", { x1: 0, x2: width, y1: height - pad.bottom, y2: height - pad.bottom, class: "baseline" }));
   return h(
     "div",
-    { class: "bars-wrap" },
-    h("div", { class: "bars-scroll" }, svg),
+    {},
+    h(
+      "ul",
+      { class: `rank ${kind}` },
+      rows.map((item) =>
+        h(
+          "li",
+          {},
+          h("span", { class: "name", title: item.name }, item.name),
+          h("span", { class: "num" }, money(item.total)),
+          h("span", { class: "share num" }, pct(item.share)),
+          h(
+            "div",
+            { class: "track", "aria-hidden": "true" },
+            h("div", { class: "fill", style: `width:${Math.max(Number(item.share), 0.5)}%` }),
+          ),
+        ),
+      ),
+    ),
+    h("div", { class: "rank-total" }, h("span", {}, "Итого"), h("span", { class: "num" }, money(total))),
+  );
+}
+
+/**
+ * Доходы и расходы по периодам. points: [{period_start, income, expense}]
+ * SVG рисуется в реальную ширину панели, чтобы подписи не масштабировались.
+ */
+export function bars(points, labelOf, caption) {
+  const scroll = h("div", { class: "chart-scroll" });
+  let lastWidth = 0;
+  const observer = new ResizeObserver(() => {
+    // график убрали со страницы — наблюдать больше незачем
+    if (lastWidth && !scroll.isConnected) return observer.disconnect();
+    const width = Math.floor(scroll.clientWidth);
+    if (width && width !== lastWidth) {
+      lastWidth = width;
+      scroll.replaceChildren(drawBars(points, labelOf, caption, width));
+    }
+  });
+  observer.observe(scroll);
+  return h(
+    "div",
+    {},
+    scroll,
     h(
       "div",
-      { class: "legend inline" },
-      h("span", {}, h("span", { class: "swatch income" }), "доходы"),
-      h("span", {}, h("span", { class: "swatch expense" }), "расходы"),
+      { class: "legend" },
+      h("span", {}, h("i", { style: "background:var(--income)" }), "Доходы"),
+      h("span", {}, h("i", { style: "background:var(--expense)" }), "Расходы"),
     ),
   );
+}
+
+function drawBars(points, labelOf, caption, available) {
+  const height = 200;
+  const max = niceMax(Math.max(1, ...points.flatMap((p) => [Number(p.income), Number(p.expense)])));
+  // слева место под самую длинную подпись шкалы
+  const pad = { top: 8, right: 4, bottom: 24, left: 14 + compact.format(max).length * 6.5 };
+  // на каждый период не меньше 26px, иначе включается прокрутка
+  const width = Math.max(available, pad.left + pad.right + points.length * 26);
+  const slot = (width - pad.left - pad.right) / points.length;
+  const plot = height - pad.top - pad.bottom;
+  const y = (v) => pad.top + plot - (Number(v) / max) * plot;
+  const barW = Math.max(4, Math.min(14, (slot - 8) / 2));
+  // при узких столбцах подписываем не каждый период
+  const every = Math.ceil(34 / slot);
+
+  const svg = s("svg", { width, height, viewBox: `0 0 ${width} ${height}`, class: "bars", role: "img", "aria-label": caption });
+  for (let i = 0; i <= 4; i++) {
+    const value = (max * i) / 4;
+    const yy = Math.round(y(value)) + 0.5;
+    svg.append(
+      s("line", { x1: pad.left, x2: width - pad.right, y1: yy, y2: yy, class: i === 0 ? "base-line" : "grid-line" }),
+      s("text", { x: pad.left - 8, y: yy + 4, "text-anchor": "end", class: "scale" }, i === 0 ? "0" : compact.format(value)),
+    );
+  }
+  points.forEach((p, i) => {
+    const cx = pad.left + slot * i + slot / 2;
+    const label = labelOf(p.period_start);
+    for (const [key, x, cls, name] of [
+      ["income", cx - barW - 1, "bar-income", "Доходы"],
+      ["expense", cx + 1, "bar-expense", "Расходы"],
+    ]) {
+      const top = y(p[key]);
+      const rect = s("rect", { x, y: top, width: barW, height: pad.top + plot - top, rx: 2, class: cls });
+      rect.append(s("title", {}, `${label}. ${name}: ${money(p[key])}`));
+      svg.append(rect);
+    }
+    if (i % every === 0) svg.append(s("text", { x: cx, y: height - 6, "text-anchor": "middle", class: "tick" }, label));
+  });
+  return svg;
+}
+
+// верхняя граница шкалы: 1, 2 или 5, умноженное на степень десяти
+function niceMax(value) {
+  const exp = 10 ** Math.floor(Math.log10(value));
+  const step = [1, 2, 2.5, 5, 10].find((m) => m * exp >= value);
+  return step * exp;
 }
