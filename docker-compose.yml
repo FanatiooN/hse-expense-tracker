@@ -35,6 +35,12 @@ services:
     environment: *app-env
     ports:
       - "8000:8000"
+    # сервис готов, когда миграции применены и uvicorn отвечает
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
     depends_on:
       db:
         condition: service_healthy
@@ -53,8 +59,9 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      # воркеру нужны таблицы, которые создаёт миграция при старте app
       app:
-        condition: service_started
+        condition: service_healthy
 
   tests:
     profiles: ["test"]
@@ -88,7 +95,7 @@ services:
     command: ["pytest", "examples/e2e_test.py", "-v", "-p", "no:cacheprovider"]
     depends_on:
       app:
-        condition: service_started
+        condition: service_healthy
       worker:
         condition: service_started
 
