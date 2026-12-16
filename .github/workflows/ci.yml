@@ -1,0 +1,39 @@
+# Линтер, тесты с покрытием и сквозной тест на каждый push и pull request.
+# Всё запускается через Docker Compose — так же, как локально по README.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build images
+        run: docker compose --profile test build
+
+      - name: Lint (ruff)
+        run: |
+          docker compose --profile test run --rm --no-deps tests ruff check .
+          docker compose --profile test run --rm --no-deps tests ruff format --check .
+
+      - name: Tests with coverage
+        run: docker compose --profile test run --rm tests
+
+      - name: Start the stack
+        run: docker compose up -d --wait --wait-timeout 180
+
+      - name: End-to-end test
+        run: docker compose --profile test run --rm e2e
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 100
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose --profile test down -v

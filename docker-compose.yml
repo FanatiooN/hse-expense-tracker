@@ -1,6 +1,8 @@
 x-app-env: &app-env
   DATABASE_URL: postgresql+asyncpg://expense:expense@db:5432/expense
   REDIS_URL: redis://redis:6379/0
+  # демоданные при первом запуске; отключить: DEMO_DATA=false в .env
+  DEMO_DATA: ${DEMO_DATA:-true}
 
 services:
   db:
