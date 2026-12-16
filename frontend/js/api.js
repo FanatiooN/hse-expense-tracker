@@ -18,6 +18,7 @@ const MESSAGES = {
   "Category not found": "Категория не найдена",
   "Group not found": "Группа не найдена",
   "Incorrect login or password": "Неверный логин или пароль",
+  "Invalid input data": "Недопустимое значение",
   "Invalid token": "Сессия недействительна, войдите снова",
   "Login already taken": "Этот логин уже занят",
   "Member not found": "Участник не найден",
@@ -48,6 +49,7 @@ const FIELDS = {
   date_from: "С даты",
   date_to: "По дату",
   first_name: "Имя",
+  group_id: "Группа",
   last_name: "Фамилия",
   login: "Логин",
   max_amount: "Сумма до",
@@ -66,6 +68,9 @@ const PATTERNS = [
   [/^String should have at most (\d+) characters?$/, (n) => `не длиннее ${n} символов`],
   [/^Input should be greater than (\S+)$/, (n) => `должно быть больше ${n}`],
   [/^Input should be greater than or equal to (\S+)$/, (n) => `не меньше ${n}`],
+  [/^Input should be less than or equal to (\S+)$/, (n) => `не больше ${n}`],
+  [/^Decimal input should have no more than (\d+) digits? in total$/, (n) => `не больше ${n} цифр`],
+  [/^Decimal input should have no more than (\d+) decimal places?$/, (n) => `не больше ${n} знаков после запятой`],
   [/^Input should be a valid (number|decimal|date|integer).*$/, () => "неверный формат"],
   [/^Value error, (.*)$/, (text) => translate(text)],
 ];
@@ -84,7 +89,7 @@ function formatDetail(detail) {
   if (Array.isArray(detail)) {
     return detail
       .map((e) => {
-        const name = (e.loc || []).filter((p) => p !== "body" && p !== "query").at(-1);
+        const name = (e.loc || []).filter((p) => !["body", "query", "path"].includes(p)).at(-1);
         const msg = translate(e.msg);
         return name ? `${FIELDS[name] ?? name}: ${msg}` : msg;
       })
