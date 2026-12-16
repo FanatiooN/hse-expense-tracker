@@ -1,0 +1,192 @@
+# Expense Tracker API
+
+REST API для учёта личных и семейных доходов и расходов: транзакции с
+категориями, общие траты в группах, аналитика, экспорт в CSV и Excel,
+напоминания о регулярных платежах в реальном времени и персональные
+финансовые рекомендации.
+
+Итоговый проект курса «Язык Python для разработчиков».
+
+## Возможности
+
+- **Регистрация и вход** по JWT: короткоживущий access-токен и refresh-токен
+  с ротацией; смена пароля отзывает все сессии.
+- **Категории**: системные (общие для всех) и свои; тип категории — доход
+  или расход.
+- **Транзакции**: CRUD, фильтры по типу, категории, датам и суммам,
+  сортировка, пагинация.
+- **Группы** (например, семья): общие транзакции видят все участники,
+  управляет составом владелец.
+- **Аналитика**: доходы, расходы, баланс и норма сбережений; доли по
+  категориям; динамика по дням, неделям и месяцам; сводка по группе
+  с разбивкой по участникам.
+- **Экспорт** транзакций в CSV и XLSX с теми же фильтрами, что у списка.
+- **Регулярные платежи** (подписки, аренда, связь): накануне платежа
+  приходит уведомление — в WebSocket сразу и в список уведомлений.
+- **Рекомендации**: правила (перерасход, норма сбережений, рост категорий,
+  крупные траты, правило 50/30/20, доля регулярных платежей) и, по желанию,
+  текстовые советы от LLM — OpenAI, OpenRouter или Anthropic.
+
+## Стек
+
+Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 (async, asyncpg), Alembic,
+PostgreSQL 16, Redis 7, Docker Compose, pytest.
+
+## Быстрый старт
+
+Нужен Docker с Compose.
+
+```bash
+git clone <адрес репозитория> expense-tracker
+cd expense-tracker
+cp .env.example .env        # необязательно: без .env подставятся значения по умолчанию
+docker compose up --build
+```
+
+При первом запуске создаются базы данных, применяются миграции и
+добавляются системные категории.
+
+- Swagger UI: <http://localhost:8000/docs>
+- Проверка работы: <http://localhost:8000/health>
+
+Сервисы:
+
+| Сервис | Назначение |
+|---|---|
+| `db` | PostgreSQL; при первом старте создаётся и тестовая база `expense_test` |
+| `redis` | Redis |
+| `app` | API; перед запуском выполняет `alembic upgrade head` |
+| `worker` | воркер напоминаний о регулярных платежах |
+
+## Примеры запросов
+
+```bash
+# регистрация
+curl -X POST localhost:8000/api/v1/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"first_name": "Иван", "last_name": "Петров", "login": "ivan", "password": "secret123"}'
+
+# вход: возвращает access_token и refresh_token
+curl -X POST localhost:8000/api/v1/auth/login -d 'username=ivan&password=secret123'
+
+TOKEN=<access_token из ответа>
+
+# категории (системные и свои)
+curl localhost:8000/api/v1/categories -H "Authorization: Bearer $TOKEN"
+
+# транзакция: тип (доход или расход) определяется категорией
+curl -X POST localhost:8000/api/v1/transactions \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"title": "Продукты на неделю", "amount": "2500.50", "date": "2026-12-15", "category_id": 2}'
+
+# расходы за декабрь, самые крупные первыми
+curl "localhost:8000/api/v1/transactions?kind=expense&date_from=2026-12-01&date_to=2026-12-31&sort=-amount" \
+  -H "Authorization: Bearer $TOKEN"
+
+# аналитика за текущий месяц и рекомендации
+curl localhost:8000/api/v1/analytics/summary -H "Authorization: Bearer $TOKEN"
+curl localhost:8000/api/v1/analytics/by-category -H "Authorization: Bearer $TOKEN"
+curl localhost:8000/api/v1/analytics/recommendations -H "Authorization: Bearer $TOKEN"
+
+# экспорт в Excel
+curl "localhost:8000/api/v1/transactions/export?format=xlsx" \
+  -H "Authorization: Bearer $TOKEN" -o transactions.xlsx
+```
+
+Уведомления в реальном времени: WebSocket
+`ws://localhost:8000/api/v1/ws/notifications?token=<access_token>`.
+
+## Основные эндпоинты
+
+Все пути начинаются с `/api/v1`; полное описание — в Swagger.
+
+| Раздел | Эндпоинты |
+|---|---|
+| Аутентификация | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/change-password` |
+| Профиль | `GET`, `PATCH /users/me` |
+| Категории | `GET`, `POST /categories`; `PATCH`, `DELETE /categories/{id}` |
+| Группы | `/groups`, `/groups/{id}`, `/groups/{id}/members`, `/groups/{id}/analytics` |
+| Транзакции | `/transactions`, `/transactions/{id}`, `GET /transactions/export?format=csv\|xlsx` |
+| Аналитика | `GET /analytics/summary`, `/analytics/by-category`, `/analytics/by-period`, `/analytics/recommendations` |
+| Регулярные платежи | `/regular-payments`, `/regular-payments/{id}` |
+| Уведомления | `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all`, WS `/ws/notifications` |
+
+Ошибки возвращаются в формате FastAPI `{"detail": ...}`: 401 — нет или
+неверный токен, 403 — действие доступно только владельцу, 404 — ресурс не
+найден или чужой, 409 — конфликт (логин занят, категория используется),
+422 — неверные входные данные.
+
+## Зачем Redis
+
+- **Refresh-токены**: белый список с TTL. Каждый refresh-токен одноразовый,
+  при смене пароля отзываются все токены пользователя.
+- **Таймеры**: напоминания хранятся в отсортированном множестве `reminders`
+  (score — время срабатывания). Воркер забирает наступившие элементы через
+  атомарный `ZREM`, поэтому даже несколько воркеров не отправят одно
+  напоминание дважды. При старте воркер восстанавливает таймеры из БД.
+- **Pub/sub**: воркер публикует уведомление в канал `notifications:{user_id}`,
+  WebSocket-эндпоинт пересылает его клиенту. Уведомление сохраняется и в БД,
+  так что офлайн-клиент увидит его в `GET /notifications`.
+- **Кэш** ответов LLM на час, чтобы не платить за одинаковые запросы.
+
+## Рекомендации и LLM
+
+Рекомендации по правилам работают всегда. Текстовые советы от модели
+включаются переменными окружения в `.env`:
+
+| `LLM_PROVIDER` | Что нужно указать |
+|---|---|
+| `none` (по умолчанию) | ничего, советы собираются из правил |
+| `openai` | `LLM_API_KEY`, `LLM_MODEL`; `LLM_BASE_URL` — для совместимых API (Ollama, LM Studio) |
+| `openrouter` | `LLM_API_KEY`, `LLM_MODEL` в формате `провайдер/модель` |
+| `anthropic` | `LLM_API_KEY`; `LLM_MODEL` необязателен (по умолчанию `claude-opus-5-5`) |
+
+В модель передаются только агрегированные суммы, без логинов и названий
+транзакций. Если LLM недоступен, не отвечает за `LLM_TIMEOUT_SECONDS` или
+отказывается отвечать, API возвращает советы по правилам (`source: "rules"`).
+
+## Тесты
+
+```bash
+# функциональные и модульные тесты с отчётом о покрытии (порог 90%)
+docker compose --profile test run --rm tests
+
+# сквозной тест против запущенного стека (сначала docker compose up -d)
+docker compose --profile test run --rm e2e
+
+# линтер
+docker compose --profile test run --rm --no-deps tests ruff check .
+```
+
+Тесты работают с настоящими PostgreSQL (отдельная база `expense_test`) и
+Redis (база 15). Покрытие — около 99%. E2E-тест проходит основной сценарий
+по HTTP и WebSocket: регистрация, группа, транзакции, аналитика,
+напоминание от воркера, экспорт, обновление токена и смена пароля.
+
+## Структура проекта
+
+```
+app/
+├── api/            # роутеры и зависимости (текущий пользователь, сессия БД, Redis)
+├── core/           # настройки, безопасность (JWT, bcrypt), ошибки
+├── db/             # движок и сессии SQLAlchemy
+├── models/         # ORM-модели
+├── schemas/        # Pydantic-схемы запросов и ответов
+├── services/       # бизнес-логика, правила доступа, аналитика, рекомендации, LLM
+├── main.py         # сборка приложения
+└── worker.py       # воркер напоминаний
+alembic/            # миграции: схема и системные категории
+tests/              # функциональные и модульные тесты
+examples/           # E2E-тест
+docs/design.md      # проектная документация: модель данных, API, решения
+```
+
+## Безопасность
+
+- Пароли хранятся как bcrypt-хеш.
+- Все запросы к БД строятся через SQLAlchemy с параметрами — SQL-инъекции
+  исключены; сортировка выбирается только из фиксированного списка полей.
+- Входные данные проверяются Pydantic: суммы положительные, с двумя знаками
+  после запятой, даты и диапазоны корректные.
+- Чужие ресурсы недоступны: на них API отвечает 404, не раскрывая, что
+  ресурс существует.
