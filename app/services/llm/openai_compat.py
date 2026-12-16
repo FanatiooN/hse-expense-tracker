@@ -1,4 +1,4 @@
-"""Клиент для API OpenAI и совместимых с ним (OpenRouter, Ollama, LM Studio)."""
+"""Клиент OpenAI и совместимых API (OpenRouter, Ollama, LM Studio)."""
 
 import openai
 from openai import AsyncOpenAI
@@ -7,7 +7,9 @@ from app.services.llm.base import SYSTEM_PROMPT, LLMClient, LLMError
 
 
 class OpenAICompatibleClient(LLMClient):
-    def __init__(self, api_key: str, model: str, base_url: str, timeout: float) -> None:
+    def __init__(
+        self, api_key: str, model: str, base_url: str, timeout: float
+    ) -> None:
         self.model = model
         self.base_url = base_url
         self._client = AsyncOpenAI(

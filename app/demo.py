@@ -1,8 +1,10 @@
-"""Демоданные: два пользователя, семейная группа, полгода транзакций и регулярные платежи.
+"""Демоданные для первого запуска.
 
-Нужны, чтобы после первого запуска сразу было что посмотреть в аналитике, графиках и
-рекомендациях. В Docker Compose скрипт запускается перед стартом API, если DEMO_DATA=true.
-Повторный запуск ничего не меняет: если пользователь anna уже есть, данные не добавляются.
+Два пользователя, семейная группа, полгода транзакций и регулярные
+платежи: сразу есть что посмотреть в аналитике, графиках и
+рекомендациях. В Docker Compose скрипт запускается перед стартом API,
+если DEMO_DATA=true. Повторный запуск ничего не меняет: если
+пользователь anna уже есть, данные не добавляются.
 
 Запуск вручную: python -m app.demo
 """
@@ -42,7 +44,7 @@ INCOME = CategoryKind.INCOME
 
 
 class DemoBuilder:
-    """Собирает транзакции за несколько месяцев, не заглядывая в будущее."""
+    """Транзакции за несколько месяцев без дат в будущем."""
 
     def __init__(self, session: AsyncSession, today: dt.date) -> None:
         self.session = session
@@ -80,16 +82,23 @@ class DemoBuilder:
     def months(self) -> list[dt.date]:
         """Первые числа месяцев от самого старого к текущему."""
         current = self.today.replace(day=1)
-        return [current - relativedelta(months=n) for n in range(MONTHS - 1, -1, -1)]
+        return [
+            current - relativedelta(months=n)
+            for n in range(MONTHS - 1, -1, -1)
+        ]
 
 
 def on_day(month: dt.date, day: int) -> dt.date:
     """Число месяца; для коротких месяцев — последний день."""
-    return month.replace(day=min(day, calendar.monthrange(month.year, month.month)[1]))
+    return month.replace(
+        day=min(day, calendar.monthrange(month.year, month.month)[1])
+    )
 
 
 async def _system_categories(session: AsyncSession) -> dict[str, Category]:
-    rows = await session.scalars(select(Category).where(Category.user_id.is_(None)))
+    rows = await session.scalars(
+        select(Category).where(Category.user_id.is_(None))
+    )
     return {c.name: c for c in rows}
 
 
@@ -99,9 +108,17 @@ async def seed_demo(session: AsyncSession, today: dt.date) -> bool:
         return False
 
     password_hash = hash_password(DEMO_PASSWORD)
-    anna = User(first_name="Анна", last_name="Смирнова", login="anna", password_hash=password_hash)
+    anna = User(
+        first_name="Анна",
+        last_name="Смирнова",
+        login="anna",
+        password_hash=password_hash,
+    )
     boris = User(
-        first_name="Борис", last_name="Смирнов", login="boris", password_hash=password_hash
+        first_name="Борис",
+        last_name="Смирнов",
+        login="boris",
+        password_hash=password_hash,
     )
     session.add_all([anna, boris])
     await session.flush()
@@ -141,30 +158,91 @@ async def seed_demo(session: AsyncSession, today: dt.date) -> bool:
 
         # Анна: личные расходы
         for day in (3, 10, 17, 24):
-            b.add(anna, cat["Продукты"], "Продукты", b.amount(1_500, 3_500), on_day(month, day))
+            b.add(
+                anna,
+                cat["Продукты"],
+                "Продукты",
+                b.amount(1_500, 3_500),
+                on_day(month, day),
+            )
         for day in (6, 13, 21, 27):
-            b.add(anna, cat["Транспорт"], "Такси", b.amount(250, 900), on_day(month, day))
+            b.add(
+                anna,
+                cat["Транспорт"],
+                "Такси",
+                b.amount(250, 900),
+                on_day(month, day),
+            )
         # в текущем месяце кафе заметно больше — это увидят рекомендации
         for day in (8, 15, 22) if not is_current else (2, 4, 7, 9, 11, 14):
-            b.add(anna, cat["Кафе и рестораны"], "Кафе", b.amount(900, 2_800), on_day(month, day))
+            b.add(
+                anna,
+                cat["Кафе и рестораны"],
+                "Кафе",
+                b.amount(900, 2_800),
+                on_day(month, day),
+            )
         b.add(anna, cat["Подписки"], "Музыка", 299, on_day(month, 10))
         b.add(anna, cat["Подписки"], "Кино онлайн", 399, on_day(month, 10))
-        b.add(anna, cat["Связь и интернет"], "Домашний интернет", 650, on_day(month, 12))
+        b.add(
+            anna,
+            cat["Связь и интернет"],
+            "Домашний интернет",
+            650,
+            on_day(month, 12),
+        )
         b.add(anna, sport, "Абонемент в зал", 2_500, on_day(month, 1))
-        b.add(anna, cat["Развлечения"], "Концерт", b.amount(1_500, 4_000), on_day(month, 18))
+        b.add(
+            anna,
+            cat["Развлечения"],
+            "Концерт",
+            b.amount(1_500, 4_000),
+            on_day(month, 18),
+        )
         if index % 2 == 1:
-            b.add(anna, cat["Одежда"], "Одежда", b.amount(3_000, 9_000), on_day(month, 16))
+            b.add(
+                anna,
+                cat["Одежда"],
+                "Одежда",
+                b.amount(3_000, 9_000),
+                on_day(month, 16),
+            )
         if index % 3 == 0:
-            b.add(anna, cat["Здоровье"], "Аптека", b.amount(500, 2_000), on_day(month, 19))
+            b.add(
+                anna,
+                cat["Здоровье"],
+                "Аптека",
+                b.amount(500, 2_000),
+                on_day(month, 19),
+            )
 
         # Борис: доходы и личные расходы
         b.add(boris, cat["Зарплата"], "Зарплата", 80_000, on_day(month, 10))
         b.add(boris, cat["Транспорт"], "Проездной", 2_900, on_day(month, 1))
-        b.add(boris, cat["Связь и интернет"], "Мобильная связь", 450, on_day(month, 7))
-        b.add(boris, cat["Развлечения"], "Игры", b.amount(500, 2_500), on_day(month, 23))
+        b.add(
+            boris,
+            cat["Связь и интернет"],
+            "Мобильная связь",
+            450,
+            on_day(month, 7),
+        )
+        b.add(
+            boris,
+            cat["Развлечения"],
+            "Игры",
+            b.amount(500, 2_500),
+            on_day(month, 23),
+        )
 
         # общие расходы семьи
-        b.add(anna, cat["Жильё и ЖКХ"], "Аренда квартиры", 35_000, on_day(month, 1), family)
+        b.add(
+            anna,
+            cat["Жильё и ЖКХ"],
+            "Аренда квартиры",
+            35_000,
+            on_day(month, 1),
+            family,
+        )
         b.add(
             boris,
             cat["Жильё и ЖКХ"],
@@ -230,9 +308,13 @@ async def main() -> None:
     """Заполняет базу демоданными, если их ещё нет."""
     async with session_maker() as session:
         created = await seed_demo(session, dt.date.today())
-    logger.info("Demo data created" if created else "Demo data already exists, skipped")
+    logger.info(
+        "Demo data created" if created else "Demo data already exists, skipped"
+    )
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
+    )
     asyncio.run(main())

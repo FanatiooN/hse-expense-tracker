@@ -15,7 +15,9 @@ TOMORROW = dt.date.today() + dt.timedelta(days=1)
 FIRES_AT = remind_at(TOMORROW, 9) + dt.timedelta(seconds=1)
 
 
-async def create_payment(client, headers, next_date=TOMORROW, period="monthly") -> dict:
+async def create_payment(
+    client, headers, next_date=TOMORROW, period="monthly"
+) -> dict:
     body = {
         "title": "Интернет",
         "amount": "600",
@@ -23,14 +25,20 @@ async def create_payment(client, headers, next_date=TOMORROW, period="monthly") 
         "period": period,
         "next_date": next_date.isoformat(),
     }
-    response = await client.post("/api/v1/regular-payments", json=body, headers=headers)
+    response = await client.post(
+        "/api/v1/regular-payments", json=body, headers=headers
+    )
     assert response.status_code == 201
     return response.json()
 
 
 async def notifications() -> list[Notification]:
     async with session_maker() as session:
-        return list(await session.scalars(select(Notification).order_by(Notification.id)))
+        return list(
+            await session.scalars(
+                select(Notification).order_by(Notification.id)
+            )
+        )
 
 
 async def test_due_reminder_creates_notification(client, user_headers, redis):
@@ -39,7 +47,10 @@ async def test_due_reminder_creates_notification(client, user_headers, redis):
     assert await process_due_reminders(redis, session_maker, FIRES_AT) == 1
 
     [note] = await notifications()
-    assert note.message == f"Скоро платёж «Интернет» ({TOMORROW:%d.%m.%Y}) — 600.00"
+    assert (
+        note.message
+        == f"Скоро платёж «Интернет» ({TOMORROW:%d.%m.%Y}) — 600.00"
+    )
     assert note.regular_payment_id == payment["id"]
     assert note.is_read is False
 
@@ -47,7 +58,10 @@ async def test_due_reminder_creates_notification(client, user_headers, redis):
         stored = await session.get(RegularPayment, payment["id"])
     next_month = dt.date.fromisoformat(
         (
-            await client.get(f"/api/v1/regular-payments/{payment['id']}", headers=user_headers)
+            await client.get(
+                f"/api/v1/regular-payments/{payment['id']}",
+                headers=user_headers,
+            )
         ).json()["next_date"]
     )
     assert stored.next_date == next_month > TOMORROW
@@ -91,12 +105,19 @@ async def test_notification_is_published(client, user_headers, redis):
 
     await process_due_reminders(redis, session_maker, FIRES_AT)
 
-    message = await pubsub.get_message(ignore_subscribe_messages=True, timeout=2)
+    message = await pubsub.get_message(
+        ignore_subscribe_messages=True, timeout=2
+    )
     await pubsub.aclose()
     payload = json.loads(message["data"])
     assert payload["regular_payment_id"] == payment["id"]
     assert payload["message"].startswith("Скоро платёж «Интернет»")
-    assert set(payload) == {"id", "message", "regular_payment_id", "created_at"}
+    assert set(payload) == {
+        "id",
+        "message",
+        "regular_payment_id",
+        "created_at",
+    }
 
 
 async def test_deleted_payment_is_dropped(redis):
@@ -118,7 +139,9 @@ async def test_inactive_payment_is_dropped(client, user_headers, redis):
 
 async def test_rebuild_schedule(client, user_headers, redis):
     first = await create_payment(client, user_headers)
-    second = await create_payment(client, user_headers, next_date=TOMORROW + dt.timedelta(5))
+    second = await create_payment(
+        client, user_headers, next_date=TOMORROW + dt.timedelta(5)
+    )
     paused = await create_payment(client, user_headers)
     await client.patch(
         f"/api/v1/regular-payments/{paused['id']}",
@@ -141,14 +164,16 @@ async def _stop(_seconds):
 
 
 async def test_run_worker_loop(client, user_headers, redis, monkeypatch):
-    payment = await create_payment(client, user_headers, next_date=dt.date.today())
+    payment = await create_payment(
+        client, user_headers, next_date=dt.date.today()
+    )
     await redis.flushdb()
     monkeypatch.setattr(worker.asyncio, "sleep", _stop)
 
     with pytest.raises(StopLoopError):
         await worker.run_worker()
 
-    # таймер восстановлен и сразу сработал: напоминание о платеже сегодня
+    # таймер восстановлен и сработал: напоминание о платеже сегодня
     [note] = await notifications()
     assert note.regular_payment_id == payment["id"]
 

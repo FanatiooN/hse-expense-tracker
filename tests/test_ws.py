@@ -32,7 +32,9 @@ def receive_published(token: str, payload: dict) -> dict:
     redis = Redis.from_url(get_settings().redis_url, decode_responses=True)
     try:
         with TestClient(create_app()) as client:
-            with client.websocket_connect(f"/api/v1/ws/notifications?token={token}") as ws:
+            with client.websocket_connect(
+                f"/api/v1/ws/notifications?token={token}"
+            ) as ws:
                 wait_subscribers(redis, 1)
                 redis.publish(CHANNEL, json.dumps(payload, ensure_ascii=False))
                 received = ws.receive_json()
@@ -46,7 +48,9 @@ def receive_published(token: str, payload: dict) -> dict:
 def connect_with(token: str) -> int:
     with TestClient(create_app()) as client:
         with pytest.raises(WebSocketDisconnect) as exc:
-            with client.websocket_connect(f"/api/v1/ws/notifications?token={token}") as ws:
+            with client.websocket_connect(
+                f"/api/v1/ws/notifications?token={token}"
+            ) as ws:
                 ws.receive_text()
     return exc.value.code
 
@@ -54,7 +58,9 @@ def connect_with(token: str) -> int:
 async def test_forwards_published_notification():
     payload = {"id": 1, "message": "Скоро платёж «Интернет»"}
     token = create_access_token(42)
-    assert await asyncio.to_thread(receive_published, token, payload) == payload
+    assert (
+        await asyncio.to_thread(receive_published, token, payload) == payload
+    )
 
 
 @pytest.mark.parametrize(

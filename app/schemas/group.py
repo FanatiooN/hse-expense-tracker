@@ -7,7 +7,9 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from app.models.enums import GroupRole
 
-GroupName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+GroupName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)
+]
 
 
 class GroupCreate(BaseModel):
@@ -53,4 +55,9 @@ class GroupRead(BaseModel):
             )
             for m in group.members
         ]
-        return cls(id=group.id, name=group.name, created_at=group.created_at, members=members)
+        return cls(
+            id=group.id,
+            name=group.name,
+            created_at=group.created_at,
+            members=members,
+        )

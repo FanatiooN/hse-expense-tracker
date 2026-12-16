@@ -1,4 +1,4 @@
-"""Общие фикстуры: миграции, очистка БД и Redis, приложение и HTTP-клиент."""
+"""Общие фикстуры: миграции, очистка БД и Redis, приложение, клиент."""
 
 from collections.abc import AsyncIterator
 
@@ -13,7 +13,8 @@ from app.core.redis import create_redis
 from app.db.session import session_maker
 from app.main import create_app
 
-# TRUNCATE ... CASCADE задел бы системные категории (FK на users), поэтому DELETE по порядку.
+# TRUNCATE ... CASCADE задел бы системные категории (FK на users),
+# поэтому DELETE по порядку.
 CLEANUP = [
     "delete from notifications",
     "delete from regular_payments",
@@ -27,13 +28,13 @@ CLEANUP = [
 
 @pytest.fixture(scope="session", autouse=True)
 def migrated_db() -> None:
-    """Один раз применяет миграции к тестовой базе (проверяет и сами миграции)."""
+    """Применяет миграции к тестовой базе, заодно проверяя их."""
     command.upgrade(Config("alembic.ini"), "head")
 
 
 @pytest.fixture(autouse=True)
 async def clean_db() -> AsyncIterator[None]:
-    """После каждого теста удаляет данные, системные категории остаются."""
+    """После теста удаляет данные, системные категории остаются."""
     yield
     async with session_maker() as session:
         for statement in CLEANUP:
@@ -53,7 +54,10 @@ async def redis():
 
 @pytest.fixture
 def app(redis):
-    """Приложение с тестовым Redis (lifespan в ASGITransport не запускается)."""
+    """Приложение с тестовым Redis.
+
+    lifespan в ASGITransport не запускается, поэтому Redis задаём сами.
+    """
     application = create_app()
     application.state.redis = redis
     application.state.llm = None
@@ -62,14 +66,18 @@ def app(redis):
 
 @pytest.fixture
 async def client(app) -> AsyncIterator[AsyncClient]:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as c:
         yield c
 
 
 PASSWORD = "secret123"
 
 
-async def login(client: AsyncClient, login_: str, password: str = PASSWORD) -> dict:
+async def login(
+    client: AsyncClient, login_: str, password: str = PASSWORD
+) -> dict:
     """Возвращает ответ /auth/login (пару токенов)."""
     response = await client.post(
         "/api/v1/auth/login", data={"username": login_, "password": password}
@@ -78,11 +86,18 @@ async def login(client: AsyncClient, login_: str, password: str = PASSWORD) -> d
     return response.json()
 
 
-async def register_and_login(client: AsyncClient, login_: str) -> dict[str, str]:
+async def register_and_login(
+    client: AsyncClient, login_: str
+) -> dict[str, str]:
     """Регистрирует пользователя и возвращает заголовки авторизации."""
     response = await client.post(
         "/api/v1/auth/register",
-        json={"first_name": "Ivan", "last_name": "Petrov", "login": login_, "password": PASSWORD},
+        json={
+            "first_name": "Ivan",
+            "last_name": "Petrov",
+            "login": login_,
+            "password": PASSWORD,
+        },
     )
     assert response.status_code == 201, response.text
     tokens = await login(client, login_)
@@ -122,15 +137,25 @@ async def add_transaction(
         "category_id": await category_id(client, headers, category),
         "group_id": group_id,
     }
-    response = await client.post("/api/v1/transactions", json=body, headers=headers)
+    response = await client.post(
+        "/api/v1/transactions", json=body, headers=headers
+    )
     assert response.status_code == 201, response.text
     return response.json()
 
 
-async def create_shared_group(client: AsyncClient, owner: dict, member_login: str) -> int:
-    """Группа владельца owner с участником member_login; возвращает id."""
-    group = (await client.post("/api/v1/groups", json={"name": "Семья"}, headers=owner)).json()
+async def create_shared_group(
+    client: AsyncClient, owner: dict, member_login: str
+) -> int:
+    """Группа owner с участником member_login; возвращает id."""
+    group = (
+        await client.post(
+            "/api/v1/groups", json={"name": "Семья"}, headers=owner
+        )
+    ).json()
     await client.post(
-        f"/api/v1/groups/{group['id']}/members", json={"login": member_login}, headers=owner
+        f"/api/v1/groups/{group['id']}/members",
+        json={"login": member_login},
+        headers=owner,
     )
     return group["id"]

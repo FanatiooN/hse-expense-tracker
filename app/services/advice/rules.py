@@ -16,7 +16,13 @@ WANTS_LIMIT = Decimal("0.30")
 REGULAR_LIMIT = Decimal("0.25")
 
 # категории для правила 50/30/20
-NEEDS = {"Жильё и ЖКХ", "Продукты", "Транспорт", "Здоровье", "Связь и интернет"}
+NEEDS = {
+    "Жильё и ЖКХ",
+    "Продукты",
+    "Транспорт",
+    "Здоровье",
+    "Связь и интернет",
+}
 WANTS = {"Кафе и рестораны", "Развлечения", "Одежда", "Подписки"}
 
 
@@ -50,12 +56,12 @@ class FinanceSnapshot:
 
 
 def _money(value: Decimal) -> str:
-    """Сумма как в интерфейсе: 6 689,19 (неразрывный пробел между разрядами)."""
+    """Сумма как в интерфейсе: 6 689,19 (неразрывный пробел)."""
     return f"{value:,.2f}".replace(",", "\u00a0").replace(".", ",")
 
 
 def _rate(value: float, digits: int = 1) -> str:
-    """Процент как в интерфейсе: 69,9 % (запятая, неразрывный пробел перед знаком)."""
+    """Процент как в интерфейсе: 69,9 % (неразрывный пробел)."""
     return f"{value:.{digits}f}".replace(".", ",") + "\u00a0%"
 
 
@@ -103,13 +109,15 @@ def _category_growth(s: FinanceSnapshot) -> list[Recommendation]:
             continue
         growth = (current - previous) / previous
         if growth > GROWTH_THRESHOLD:
+            rate = _rate(growth * 100, 0)
+            change = f"{_money(previous)} → {_money(current)}"
             result.append(
                 Recommendation(
                     "category_growth",
                     "warning",
                     f"Рост расходов: {name}",
-                    f"Расходы в категории «{name}» выросли на {_rate(growth * 100, 0)} "
-                    f"к прошлому месяцу ({_money(previous)} → {_money(current)}).",
+                    f"Расходы в категории «{name}» выросли на {rate} "
+                    f"к прошлому месяцу ({change}).",
                 )
             )
     return result
@@ -118,23 +126,31 @@ def _category_growth(s: FinanceSnapshot) -> list[Recommendation]:
 def _large_expenses(s: FinanceSnapshot) -> list[Recommendation]:
     if not s.large_expenses:
         return []
+    count = len(s.large_expenses)
+    biggest = _money(max(s.large_expenses))
     return [
         Recommendation(
             "large_expense",
             "info",
             "Крупные траты",
-            f"Крупных трат в этом месяце: {len(s.large_expenses)}, самая большая — "
-            f"{_money(max(s.large_expenses))}. Проверьте, были ли они запланированы.",
+            f"Крупных трат в этом месяце: {count}, самая большая — {biggest}. "
+            "Проверьте, были ли они запланированы.",
         )
     ]
 
 
 def _budget_rule(s: FinanceSnapshot) -> list[Recommendation]:
-    """Правило 50/30/20: обязательные траты ≤ 50% дохода, желания ≤ 30%."""
+    """Правило 50/30/20: обязательные ≤ 50% дохода, желания ≤ 30%."""
     if s.income <= 0:
         return []
-    needs = sum((v for k, v in s.expense_by_category.items() if k in NEEDS), Decimal("0"))
-    wants = sum((v for k, v in s.expense_by_category.items() if k in WANTS), Decimal("0"))
+    needs = sum(
+        (v for k, v in s.expense_by_category.items() if k in NEEDS),
+        Decimal("0"),
+    )
+    wants = sum(
+        (v for k, v in s.expense_by_category.items() if k in WANTS),
+        Decimal("0"),
+    )
     result = []
     if needs / s.income > NEEDS_LIMIT:
         result.append(
@@ -142,7 +158,8 @@ def _budget_rule(s: FinanceSnapshot) -> list[Recommendation]:
                 "needs_over_50",
                 "warning",
                 "Много обязательных расходов",
-                f"Обязательные расходы занимают {_rate(needs / s.income * 100, 0)} дохода "
+                f"Обязательные расходы занимают "
+                f"{_rate(needs / s.income * 100, 0)} дохода "
                 "(рекомендуется не больше 50\u00a0%).",
             )
         )
@@ -152,8 +169,9 @@ def _budget_rule(s: FinanceSnapshot) -> list[Recommendation]:
                 "wants_over_30",
                 "warning",
                 "Много трат на желания",
-                f"Кафе, развлечения, одежда и подписки — {_rate(wants / s.income * 100, 0)} "
-                "дохода (рекомендуется не больше 30\u00a0%).",
+                "Кафе, развлечения, одежда и подписки — "
+                f"{_rate(wants / s.income * 100, 0)} дохода "
+                "(рекомендуется не больше 30\u00a0%).",
             )
         )
     return result

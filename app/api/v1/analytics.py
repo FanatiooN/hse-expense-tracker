@@ -17,9 +17,13 @@ PeriodDep = Annotated[PeriodQuery, Query()]
 
 
 @router.get("/summary", response_model=Summary)
-async def get_summary(user: CurrentUser, session: SessionDep, dates: PeriodDep):
+async def get_summary(
+    user: CurrentUser, session: SessionDep, dates: PeriodDep
+):
     """Доходы, расходы, баланс и норма сбережений за период."""
-    date_from, date_to = analytics.resolve_period(dates.date_from, dates.date_to)
+    date_from, date_to = analytics.resolve_period(
+        dates.date_from, dates.date_to
+    )
     return await analytics.summary(session, user, date_from, date_to)
 
 
@@ -31,7 +35,9 @@ async def get_by_category(
     kind: CategoryKind = CategoryKind.EXPENSE,
 ):
     """Суммы и доли по категориям — данные для круговой диаграммы."""
-    date_from, date_to = analytics.resolve_period(dates.date_from, dates.date_to)
+    date_from, date_to = analytics.resolve_period(
+        dates.date_from, dates.date_to
+    )
     return await analytics.by_category(session, user, kind, date_from, date_to)
 
 
@@ -43,12 +49,16 @@ async def get_by_period(
     step: Annotated[analytics.Period, Query(alias="period")] = "month",
 ):
     """Доходы и расходы по дням, неделям или месяцам."""
-    date_from, date_to = analytics.resolve_period(dates.date_from, dates.date_to)
+    date_from, date_to = analytics.resolve_period(
+        dates.date_from, dates.date_to
+    )
     return await analytics.by_period(session, user, step, date_from, date_to)
 
 
 @router.get("/recommendations", response_model=AdviceResponse)
-async def recommendations(user: CurrentUser, session: SessionDep, redis: RedisDep, llm: LLMDep):
+async def recommendations(
+    user: CurrentUser, session: SessionDep, redis: RedisDep, llm: LLMDep
+):
     """Персональные финансовые рекомендации за текущий месяц.
 
     Рекомендации считаются по правилам; если настроен LLM-провайдер,

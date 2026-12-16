@@ -10,7 +10,9 @@ from app.models.enums import CategoryKind
 from app.schemas.category import CategoryRead
 from app.schemas.common import AmountBound, Id, Money
 
-Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
+Title = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)
+]
 
 
 class TransactionCreate(BaseModel):
@@ -22,7 +24,7 @@ class TransactionCreate(BaseModel):
 
 
 class TransactionUpdate(BaseModel):
-    """Частичное обновление. Перенести транзакцию в другую группу нельзя."""
+    """Частичное обновление; переносить в другую группу нельзя."""
 
     title: Title | None = None
     amount: Money | None = None

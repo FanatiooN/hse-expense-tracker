@@ -23,7 +23,7 @@ class PaymentPeriod(StrEnum):
 
 
 def enum_column(enum_cls: type[StrEnum]) -> sa.Enum:
-    """Хранит перечисление как varchar с CHECK-ограничением по значениям."""
+    """Перечисление как varchar с CHECK по допустимым значениям."""
     return sa.Enum(
         enum_cls,
         native_enum=False,

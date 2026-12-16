@@ -3,7 +3,12 @@ import pytest
 from tests.conftest import PASSWORD, login, register_and_login
 
 REGISTER = "/api/v1/auth/register"
-VALID = {"first_name": "Ivan", "last_name": "Petrov", "login": "ivan", "password": PASSWORD}
+VALID = {
+    "first_name": "Ivan",
+    "last_name": "Petrov",
+    "login": "ivan",
+    "password": PASSWORD,
+}
 
 
 async def test_register(client):
@@ -44,7 +49,9 @@ async def test_login_and_wrong_credentials(client):
     assert tokens["token_type"] == "bearer"
     assert tokens["access_token"] and tokens["refresh_token"]
 
-    bad = await client.post("/api/v1/auth/login", data={"username": "ivan", "password": "x1"})
+    bad = await client.post(
+        "/api/v1/auth/login", data={"username": "ivan", "password": "x1"}
+    )
     assert bad.status_code == 401
     missing = await client.post(
         "/api/v1/auth/login", data={"username": "nobody", "password": PASSWORD}
@@ -83,8 +90,12 @@ async def test_logout(client):
     tokens = await login(client, "ivan")
     body = {"refresh_token": tokens["refresh_token"]}
 
-    assert (await client.post("/api/v1/auth/logout", json=body)).status_code == 204
-    assert (await client.post("/api/v1/auth/refresh", json=body)).status_code == 401
+    assert (
+        await client.post("/api/v1/auth/logout", json=body)
+    ).status_code == 204
+    assert (
+        await client.post("/api/v1/auth/refresh", json=body)
+    ).status_code == 401
 
 
 async def test_change_password(client):
@@ -100,14 +111,17 @@ async def test_change_password(client):
     )
     assert response.status_code == 204
 
-    old = await client.post("/api/v1/auth/login", data={"username": "ivan", "password": PASSWORD})
+    old = await client.post(
+        "/api/v1/auth/login", data={"username": "ivan", "password": PASSWORD}
+    )
     assert old.status_code == 401
     await login(client, "ivan", "newpass456")
 
     # все выданные ранее refresh-токены отозваны
     for tokens in (first, second):
         refreshed = await client.post(
-            "/api/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]}
+            "/api/v1/auth/refresh",
+            json={"refresh_token": tokens["refresh_token"]},
         )
         assert refreshed.status_code == 401
 
@@ -122,7 +136,9 @@ async def test_change_password(client):
 )
 async def test_change_password_invalid(client, body):
     headers = await register_and_login(client, "ivan")
-    response = await client.post("/api/v1/auth/change-password", json=body, headers=headers)
+    response = await client.post(
+        "/api/v1/auth/change-password", json=body, headers=headers
+    )
     assert response.status_code == 422
 
 

@@ -19,9 +19,13 @@ async def test_update_me(client, user_headers):
     assert response.json()["last_name"] == "Petrov"
 
 
-@pytest.mark.parametrize("body", [{}, {"first_name": ""}, {"last_name": "x" * 65}])
+@pytest.mark.parametrize(
+    "body", [{}, {"first_name": ""}, {"last_name": "x" * 65}]
+)
 async def test_update_me_validation(client, user_headers, body):
-    response = await client.patch("/api/v1/users/me", json=body, headers=user_headers)
+    response = await client.patch(
+        "/api/v1/users/me", json=body, headers=user_headers
+    )
     assert response.status_code == 422
 
 

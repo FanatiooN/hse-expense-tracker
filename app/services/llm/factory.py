@@ -19,9 +19,11 @@ def get_llm_client(settings: Settings) -> LLMClient | None:
         return None
     if provider == "anthropic":
         return AnthropicClient(
-            settings.llm_api_key, settings.llm_model, settings.llm_timeout_seconds
+            settings.llm_api_key,
+            settings.llm_model,
+            settings.llm_timeout_seconds,
         )
-    # у OpenAI и OpenRouter нет «модели по умолчанию» — без неё LLM не используем
+    # у OpenAI и OpenRouter нет модели по умолчанию: без неё LLM нет
     if not settings.llm_model:
         return None
     return OpenAICompatibleClient(

@@ -33,10 +33,17 @@ async def register(http: httpx.AsyncClient, name: str) -> tuple[str, dict]:
     login = f"{name}_{uuid4().hex[:8]}"
     response = await http.post(
         "/auth/register",
-        json={"first_name": name, "last_name": "E2E", "login": login, "password": PASSWORD},
+        json={
+            "first_name": name,
+            "last_name": "E2E",
+            "login": login,
+            "password": PASSWORD,
+        },
     )
     assert response.status_code == 201, response.text
-    tokens = await http.post("/auth/login", data={"username": login, "password": PASSWORD})
+    tokens = await http.post(
+        "/auth/login", data={"username": login, "password": PASSWORD}
+    )
     assert tokens.status_code == 200
     return login, tokens.json()
 
@@ -72,9 +79,13 @@ async def test_full_scenario(http):
     alice, bob = auth(alice_tokens), auth(bob_tokens)
 
     # 2. семейная группа
-    group = (await http.post("/groups", json={"name": "Семья"}, headers=alice)).json()
+    group = (
+        await http.post("/groups", json={"name": "Семья"}, headers=alice)
+    ).json()
     added = await http.post(
-        f"/groups/{group['id']}/members", json={"login": bob_login}, headers=alice
+        f"/groups/{group['id']}/members",
+        json={"login": bob_login},
+        headers=alice,
     )
     assert added.status_code == 201, added.text
 
@@ -88,19 +99,25 @@ async def test_full_scenario(http):
     assert (summary["income"], summary["expense"]) == ("50000.00", "1000.00")
     assert summary["savings_rate"] == 98.0
 
-    shared = (await http.get(f"/groups/{group['id']}/analytics", headers=bob)).json()
+    shared = (
+        await http.get(f"/groups/{group['id']}/analytics", headers=bob)
+    ).json()
     assert shared["summary"]["expense"] == "500.00"
     assert {m["login"]: m["expense"] for m in shared["by_member"]} == {
         alice_login: "300.00",
         bob_login: "200.00",
     }
 
-    advice = (await http.get("/analytics/recommendations", headers=alice)).json()
+    advice = (
+        await http.get("/analytics/recommendations", headers=alice)
+    ).json()
     assert "good_savings" in [r["code"] for r in advice["recommendations"]]
 
-    # 4. регулярный платёж на сегодня: таймер уже наступил, воркер пришлёт
+    # 4. платёж на сегодня: таймер уже наступил, воркер пришлёт
     # напоминание при ближайшем опросе
-    async with websockets.connect(f"{WS_URL}?token={alice_tokens['access_token']}") as ws:
+    async with websockets.connect(
+        f"{WS_URL}?token={alice_tokens['access_token']}"
+    ) as ws:
         today = dt.date.today()
         payment = await http.post(
             "/regular-payments",
@@ -116,13 +133,22 @@ async def test_full_scenario(http):
         assert payment.status_code == 201, payment.text
         note = json.loads(await asyncio.wait_for(ws.recv(), timeout=30))
 
-    assert note["message"] == f"Скоро платёж «Интернет» ({today:%d.%m.%Y}) — 600.00"
+    assert (
+        note["message"]
+        == f"Скоро платёж «Интернет» ({today:%d.%m.%Y}) — 600.00"
+    )
     assert note["regular_payment_id"] == payment.json()["id"]
-    unread = (await http.get("/notifications", params={"is_read": False}, headers=alice)).json()
+    unread = (
+        await http.get(
+            "/notifications", params={"is_read": False}, headers=alice
+        )
+    ).json()
     assert note["id"] in [n["id"] for n in unread["items"]]
 
     # 5. экспорт CSV
-    exported = await http.get("/transactions/export", params={"format": "csv"}, headers=alice)
+    exported = await http.get(
+        "/transactions/export", params={"format": "csv"}, headers=alice
+    )
     assert exported.status_code == 200
     rows = list(csv.reader(io.StringIO(exported.content.decode("utf-8-sig"))))
     assert rows[0] == ["date", "title", "kind", "category", "amount"]
@@ -149,6 +175,7 @@ async def test_full_scenario(http):
     revoked = await http.post("/auth/refresh", json=new_refresh)
     assert revoked.status_code == 401
     relogin = await http.post(
-        "/auth/login", data={"username": alice_login, "password": "newsecret456"}
+        "/auth/login",
+        data={"username": alice_login, "password": "newsecret456"},
     )
     assert relogin.status_code == 200

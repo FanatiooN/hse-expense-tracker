@@ -9,12 +9,14 @@ LLM_PROVIDERS = ("none", "openai", "openrouter", "anthropic")
 
 
 class Settings(BaseSettings):
-    """Конфигурация сервиса. Значения берутся из окружения или файла .env."""
+    """Конфигурация сервиса из окружения или файла .env."""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    database_url: str = "postgresql+asyncpg://expense:expense@localhost:5432/expense"
-    # В тестах пул соединений отключается: у каждого теста свой event loop.
+    database_url: str = (
+        "postgresql+asyncpg://expense:expense@localhost:5432/expense"
+    )
+    # В тестах пул отключён: у каждого теста свой event loop.
     db_null_pool: bool = False
     redis_url: str = "redis://localhost:6379/0"
 
@@ -37,10 +39,12 @@ class Settings(BaseSettings):
     @field_validator("llm_provider")
     @classmethod
     def check_provider(cls, value: str) -> str:
-        """Ошибка в имени провайдера должна быть видна сразу при старте."""
+        """Ошибка в имени провайдера видна сразу при старте."""
         value = value.strip().lower()
         if value not in LLM_PROVIDERS:
-            raise ValueError(f"LLM_PROVIDER must be one of: {', '.join(LLM_PROVIDERS)}")
+            raise ValueError(
+                f"LLM_PROVIDER must be one of: {', '.join(LLM_PROVIDERS)}"
+            )
         return value
 
 

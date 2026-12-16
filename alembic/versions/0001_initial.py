@@ -1,9 +1,11 @@
-"""Начальная схема: пользователи, категории, группы, транзакции, платежи, уведомления.
+"""Начальная схема базы данных.
+
+Таблицы: пользователи, категории, группы, транзакции, платежи,
+уведомления.
 
 Revision ID: 0001
 Revises:
 Create Date: 2026-12-15 23:50:51.224648
-
 """
 
 from collections.abc import Sequence
@@ -68,10 +70,15 @@ def upgrade() -> None:
         ),
         sa.Column("user_id", sa.Integer(), nullable=True),
         sa.ForeignKeyConstraint(
-            ["user_id"], ["users.id"], name=op.f("fk_categories_user_id_users"), ondelete="CASCADE"
+            ["user_id"],
+            ["users.id"],
+            name=op.f("fk_categories_user_id_users"),
+            ondelete="CASCADE",
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_categories")),
-        sa.UniqueConstraint("user_id", "name", "kind", name="uq_categories_user_name_kind"),
+        sa.UniqueConstraint(
+            "user_id", "name", "kind", name="uq_categories_user_name_kind"
+        ),
     )
     op.create_index(
         "ix_categories_system_name_kind",
@@ -80,7 +87,9 @@ def upgrade() -> None:
         unique=True,
         postgresql_where=sa.text("user_id IS NULL"),
     )
-    op.create_index(op.f("ix_categories_user_id"), "categories", ["user_id"], unique=False)
+    op.create_index(
+        op.f("ix_categories_user_id"), "categories", ["user_id"], unique=False
+    )
     op.create_table(
         "group_members",
         sa.Column("group_id", sa.Integer(), nullable=False),
@@ -115,9 +124,16 @@ def upgrade() -> None:
             name=op.f("fk_group_members_user_id_users"),
             ondelete="CASCADE",
         ),
-        sa.PrimaryKeyConstraint("group_id", "user_id", name=op.f("pk_group_members")),
+        sa.PrimaryKeyConstraint(
+            "group_id", "user_id", name=op.f("pk_group_members")
+        ),
     )
-    op.create_index(op.f("ix_group_members_user_id"), "group_members", ["user_id"], unique=False)
+    op.create_index(
+        op.f("ix_group_members_user_id"),
+        "group_members",
+        ["user_id"],
+        unique=False,
+    )
     op.create_table(
         "regular_payments",
         sa.Column("id", sa.Integer(), nullable=False),
@@ -138,14 +154,18 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("next_date", sa.Date(), nullable=False),
-        sa.Column("is_active", sa.Boolean(), server_default="true", nullable=False),
+        sa.Column(
+            "is_active", sa.Boolean(), server_default="true", nullable=False
+        ),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
             server_default=sa.text("now()"),
             nullable=False,
         ),
-        sa.CheckConstraint("amount > 0", name=op.f("ck_regular_payments_amount_positive")),
+        sa.CheckConstraint(
+            "amount > 0", name=op.f("ck_regular_payments_amount_positive")
+        ),
         sa.ForeignKeyConstraint(
             ["category_id"],
             ["categories.id"],
@@ -161,10 +181,16 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id", name=op.f("pk_regular_payments")),
     )
     op.create_index(
-        op.f("ix_regular_payments_category_id"), "regular_payments", ["category_id"], unique=False
+        op.f("ix_regular_payments_category_id"),
+        "regular_payments",
+        ["category_id"],
+        unique=False,
     )
     op.create_index(
-        op.f("ix_regular_payments_user_id"), "regular_payments", ["user_id"], unique=False
+        op.f("ix_regular_payments_user_id"),
+        "regular_payments",
+        ["user_id"],
+        unique=False,
     )
     op.create_table(
         "transactions",
@@ -181,7 +207,9 @@ def upgrade() -> None:
             server_default=sa.text("now()"),
             nullable=False,
         ),
-        sa.CheckConstraint("amount > 0", name=op.f("ck_transactions_amount_positive")),
+        sa.CheckConstraint(
+            "amount > 0", name=op.f("ck_transactions_amount_positive")
+        ),
         sa.ForeignKeyConstraint(
             ["category_id"],
             ["categories.id"],
@@ -203,19 +231,32 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id", name=op.f("pk_transactions")),
     )
     op.create_index(
-        op.f("ix_transactions_category_id"), "transactions", ["category_id"], unique=False
+        op.f("ix_transactions_category_id"),
+        "transactions",
+        ["category_id"],
+        unique=False,
     )
     op.create_index(
-        "ix_transactions_group_date", "transactions", ["group_id", "date"], unique=False
+        "ix_transactions_group_date",
+        "transactions",
+        ["group_id", "date"],
+        unique=False,
     )
-    op.create_index("ix_transactions_user_date", "transactions", ["user_id", "date"], unique=False)
+    op.create_index(
+        "ix_transactions_user_date",
+        "transactions",
+        ["user_id", "date"],
+        unique=False,
+    )
     op.create_table(
         "notifications",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("user_id", sa.Integer(), nullable=False),
         sa.Column("regular_payment_id", sa.Integer(), nullable=True),
         sa.Column("message", sa.String(length=255), nullable=False),
-        sa.Column("is_read", sa.Boolean(), server_default="false", nullable=False),
+        sa.Column(
+            "is_read", sa.Boolean(), server_default="false", nullable=False
+        ),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -237,7 +278,10 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id", name=op.f("pk_notifications")),
     )
     op.create_index(
-        "ix_notifications_user_created", "notifications", ["user_id", "created_at"], unique=False
+        "ix_notifications_user_created",
+        "notifications",
+        ["user_id", "created_at"],
+        unique=False,
     )
     # ### end Alembic commands ###
 
@@ -249,10 +293,16 @@ def downgrade() -> None:
     op.drop_table("notifications")
     op.drop_index("ix_transactions_user_date", table_name="transactions")
     op.drop_index("ix_transactions_group_date", table_name="transactions")
-    op.drop_index(op.f("ix_transactions_category_id"), table_name="transactions")
+    op.drop_index(
+        op.f("ix_transactions_category_id"), table_name="transactions"
+    )
     op.drop_table("transactions")
-    op.drop_index(op.f("ix_regular_payments_user_id"), table_name="regular_payments")
-    op.drop_index(op.f("ix_regular_payments_category_id"), table_name="regular_payments")
+    op.drop_index(
+        op.f("ix_regular_payments_user_id"), table_name="regular_payments"
+    )
+    op.drop_index(
+        op.f("ix_regular_payments_category_id"), table_name="regular_payments"
+    )
     op.drop_table("regular_payments")
     op.drop_index(op.f("ix_group_members_user_id"), table_name="group_members")
     op.drop_table("group_members")

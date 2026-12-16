@@ -11,7 +11,9 @@ DEFAULT_MODEL = "claude-opus-5-5"
 class AnthropicClient(LLMClient):
     def __init__(self, api_key: str, model: str, timeout: float) -> None:
         self.model = model or DEFAULT_MODEL
-        self._client = AsyncAnthropic(api_key=api_key, timeout=timeout, max_retries=1)
+        self._client = AsyncAnthropic(
+            api_key=api_key, timeout=timeout, max_retries=1
+        )
 
     async def generate_advice(self, prompt: str) -> str:
         try:
@@ -28,7 +30,9 @@ class AnthropicClient(LLMClient):
         # при отказе модели вернём советы по правилам
         if message.stop_reason == "refusal":
             raise LLMError("Model refused to answer")
-        text = "".join(block.text for block in message.content if block.type == "text").strip()
+        text = "".join(
+            block.text for block in message.content if block.type == "text"
+        ).strip()
         if not text:
             raise LLMError("Empty response")
         return text

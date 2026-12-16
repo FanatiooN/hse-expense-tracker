@@ -290,8 +290,9 @@ docker compose --profile test run --rm tests
 # сквозной тест против запущенного стека (сначала docker compose up -d)
 docker compose --profile test run --rm e2e
 
-# линтер
+# линтер и форматирование (PEP 8: строки до 79 символов)
 docker compose --profile test run --rm --no-deps tests ruff check .
+docker compose --profile test run --rm --no-deps tests ruff format --check .
 ```
 
 Тесты работают с настоящими PostgreSQL (отдельная база `expense_test`) и

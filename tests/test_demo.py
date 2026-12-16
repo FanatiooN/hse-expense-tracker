@@ -1,4 +1,4 @@
-"""Демоданные: создаются один раз, без будущих дат, с доступом по API."""
+"""Демоданные: создаются один раз, без будущих дат, доступны по API."""
 
 import datetime as dt
 
@@ -39,9 +39,13 @@ async def test_no_future_transactions_and_six_months():
     await seed()
     async with session_maker() as session:
         first, last = (
-            await session.execute(select(func.min(Transaction.date), func.max(Transaction.date)))
+            await session.execute(
+                select(func.min(Transaction.date), func.max(Transaction.date))
+            )
         ).one()
-        next_payment = await session.scalar(select(func.min(RegularPayment.next_date)))
+        next_payment = await session.scalar(
+            select(func.min(RegularPayment.next_date))
+        )
     assert last <= TODAY
     assert first == dt.date(2026, 7, 1)
     # ближайший платёж завтра, чтобы воркер сразу прислал напоминание
@@ -54,7 +58,9 @@ async def test_short_month_uses_last_day():
     async with session_maker() as session:
         days = await session.scalars(
             select(Transaction.date).where(
-                Transaction.date.between(dt.date(2026, 2, 1), dt.date(2026, 2, 28))
+                Transaction.date.between(
+                    dt.date(2026, 2, 1), dt.date(2026, 2, 28)
+                )
             )
         )
         assert max(days) == dt.date(2026, 2, 28)
@@ -67,7 +73,9 @@ async def test_demo_user_sees_analytics_and_group(client):
     period = {"date_from": "2026-12-01", "date_to": "2026-12-31"}
 
     summary = (
-        await client.get("/api/v1/analytics/summary", params=period, headers=headers)
+        await client.get(
+            "/api/v1/analytics/summary", params=period, headers=headers
+        )
     ).json()
     assert float(summary["income"]) > 0
     assert float(summary["expense"]) > 0
@@ -77,11 +85,15 @@ async def test_demo_user_sees_analytics_and_group(client):
     assert {m["login"] for m in groups[0]["members"]} == {"anna", "boris"}
 
     shared = await client.get(
-        "/api/v1/transactions", params={"group_id": groups[0]["id"]}, headers=headers
+        "/api/v1/transactions",
+        params={"group_id": groups[0]["id"]},
+        headers=headers,
     )
     assert shared.json()["total"] > 0
 
-    advice = (await client.get("/api/v1/analytics/recommendations", headers=headers)).json()
+    advice = (
+        await client.get("/api/v1/analytics/recommendations", headers=headers)
+    ).json()
     assert advice["recommendations"]
 
 

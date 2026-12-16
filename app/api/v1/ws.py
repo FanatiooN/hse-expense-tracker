@@ -20,7 +20,7 @@ async def _forward(pubsub: PubSub, websocket: WebSocket) -> None:
 
 
 async def _wait_disconnect(websocket: WebSocket) -> None:
-    # клиент ничего не присылает; цикл нужен, чтобы сразу заметить отключение
+    # клиент молчит; цикл нужен, чтобы сразу заметить отключение
     with contextlib.suppress(WebSocketDisconnect):
         while True:
             await websocket.receive_text()
@@ -28,7 +28,9 @@ async def _wait_disconnect(websocket: WebSocket) -> None:
 
 @router.websocket("/ws/notifications")
 async def notifications_ws(websocket: WebSocket, token: str = Query()):
-    """Пересылает клиенту уведомления из канала Redis notifications:{user_id}.
+    """Пересылает клиенту уведомления из канала Redis.
+
+    Канал у каждого пользователя свой: notifications:{user_id}.
 
     Браузер не умеет передавать заголовок Authorization при открытии
     WebSocket, поэтому access-токен передаётся в query-параметре token.
@@ -47,7 +49,9 @@ async def notifications_ws(websocket: WebSocket, token: str = Query()):
         asyncio.create_task(_wait_disconnect(websocket)),
     }
     try:
-        _, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        _, pending = await asyncio.wait(
+            tasks, return_when=asyncio.FIRST_COMPLETED
+        )
         for task in pending:
             task.cancel()
         await asyncio.gather(*pending, return_exceptions=True)

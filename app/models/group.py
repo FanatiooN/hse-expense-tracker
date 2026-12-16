@@ -28,7 +28,7 @@ class Group(Base):
 
 
 class GroupMember(Base):
-    """Членство пользователя в группе — связь многие-ко-многим с ролью."""
+    """Членство в группе: связь многие-ко-многим с ролью."""
 
     __tablename__ = "group_members"
 
@@ -36,10 +36,14 @@ class GroupMember(Base):
         ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True
     )
     user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
     )
     role: Mapped[GroupRole] = mapped_column(enum_column(GroupRole))
-    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    joined_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
     group: Mapped[Group] = relationship(back_populates="members")
     user: Mapped[User] = relationship(lazy="joined")

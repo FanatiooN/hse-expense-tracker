@@ -13,7 +13,9 @@ from app.db.session import get_session
 from app.models import User
 from app.services.llm.base import LLMClient
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
+oauth2_scheme = OAuth2PasswordBearer(
+    tokenUrl="/api/v1/auth/login", auto_error=False
+)
 
 
 def get_redis(request: Request) -> Redis:

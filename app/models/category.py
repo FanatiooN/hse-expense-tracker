@@ -12,8 +12,11 @@ class Category(Base):
 
     __tablename__ = "categories"
     __table_args__ = (
-        UniqueConstraint("user_id", "name", "kind", name="uq_categories_user_name_kind"),
-        # для системных категорий user_id = NULL, поэтому уникальность — отдельным индексом
+        UniqueConstraint(
+            "user_id", "name", "kind", name="uq_categories_user_name_kind"
+        ),
+        # для системных категорий user_id = NULL, поэтому уникальность —
+        # отдельным индексом
         Index(
             "ix_categories_system_name_kind",
             "name",

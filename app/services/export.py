@@ -12,7 +12,13 @@ HEADERS = ["date", "title", "kind", "category", "amount"]
 
 def _rows(transactions: list[Transaction]) -> list[list]:
     return [
-        [tx.date.isoformat(), tx.title, str(tx.kind), tx.category.name, tx.amount]
+        [
+            tx.date.isoformat(),
+            tx.title,
+            str(tx.kind),
+            tx.category.name,
+            tx.amount,
+        ]
         for tx in transactions
     ]
 

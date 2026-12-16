@@ -1,4 +1,7 @@
-"""Граничные значения id, сумм и страниц: на выход за пределы БД API отвечает 422, а не 500."""
+"""Граничные значения id, сумм и страниц.
+
+На выход за пределы БД API отвечает 422, а не 500.
+"""
 
 import json
 
@@ -35,16 +38,22 @@ TOO_BIG = MAX_ID + 1
         ("post", "/notifications/{id}/read", None),
     ],
 )
-async def test_path_id_out_of_range(client, user_headers, method, path, body, bad_id):
+async def test_path_id_out_of_range(
+    client, user_headers, method, path, body, bad_id
+):
     url = API + path.format(id=bad_id)
-    response = await client.request(method, url, json=body, headers=user_headers)
+    response = await client.request(
+        method, url, json=body, headers=user_headers
+    )
     assert response.status_code == 422
     assert response.json()["detail"][0]["loc"][0] == "path"
 
 
 async def test_max_id_is_valid(client, user_headers):
-    # граница допустима: такой записи нет, поэтому 404, а не ошибка валидации
-    response = await client.get(f"{API}/transactions/{MAX_ID}", headers=user_headers)
+    # граница допустима: записи нет, поэтому 404, а не 422
+    response = await client.get(
+        f"{API}/transactions/{MAX_ID}", headers=user_headers
+    )
     assert response.status_code == 404
 
 
@@ -57,7 +66,9 @@ async def test_transaction_body_id_out_of_range(client, user_headers, field):
         "category_id": await category_id(client, user_headers, "Продукты"),
     }
     body[field] = TOO_BIG
-    response = await client.post(f"{API}/transactions", json=body, headers=user_headers)
+    response = await client.post(
+        f"{API}/transactions", json=body, headers=user_headers
+    )
     assert response.status_code == 422
     assert response.json()["detail"][0]["loc"] == ["body", field]
 
@@ -70,7 +81,9 @@ async def test_regular_payment_category_out_of_range(client, user_headers):
         "period": "monthly",
         "next_date": "2999-01-01",
     }
-    response = await client.post(f"{API}/regular-payments", json=body, headers=user_headers)
+    response = await client.post(
+        f"{API}/regular-payments", json=body, headers=user_headers
+    )
     assert response.status_code == 422
 
 
@@ -87,24 +100,30 @@ async def test_regular_payment_category_out_of_range(client, user_headers):
     ],
 )
 async def test_list_filters_out_of_range(client, user_headers, params):
-    response = await client.get(f"{API}/transactions", params=params, headers=user_headers)
+    response = await client.get(
+        f"{API}/transactions", params=params, headers=user_headers
+    )
     assert response.status_code == 422
 
 
 async def test_amount_filter_at_column_limit(client, user_headers):
     params = {"min_amount": "0", "max_amount": "9999999999.99"}
-    response = await client.get(f"{API}/transactions", params=params, headers=user_headers)
+    response = await client.get(
+        f"{API}/transactions", params=params, headers=user_headers
+    )
     assert response.status_code == 200
 
 
 async def test_export_filters_out_of_range(client, user_headers):
     params = {"group_id": TOO_BIG}
-    response = await client.get(f"{API}/transactions/export", params=params, headers=user_headers)
+    response = await client.get(
+        f"{API}/transactions/export", params=params, headers=user_headers
+    )
     assert response.status_code == 422
 
 
 async def test_data_error_becomes_422():
-    # страховка на случай значения, которое схема пропустила, а база отвергла
+    # страховка: значение прошло схему, но база его отвергла
     error = DataError("select 1", {}, Exception("value out of int32 range"))
     response = await data_error_handler(None, error)
     assert response.status_code == 422

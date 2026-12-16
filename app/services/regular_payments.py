@@ -1,4 +1,4 @@
-"""Регулярные платежи: CRUD с обновлением таймеров напоминаний в Redis."""
+"""Регулярные платежи: CRUD и таймеры напоминаний в Redis."""
 
 from redis.asyncio import Redis
 from sqlalchemy import func, select
@@ -8,12 +8,17 @@ from app.core.config import get_settings
 from app.core.errors import BadRequestError, NotFoundError
 from app.models import Category, CategoryKind, RegularPayment, User
 from app.schemas.common import PageParams
-from app.schemas.regular_payment import RegularPaymentCreate, RegularPaymentUpdate
+from app.schemas.regular_payment import (
+    RegularPaymentCreate,
+    RegularPaymentUpdate,
+)
 from app.services.categories import get_available_category
 from app.services.reminders import schedule, unschedule
 
 
-async def _expense_category(session: AsyncSession, user: User, category_id: int) -> Category:
+async def _expense_category(
+    session: AsyncSession, user: User, category_id: int
+) -> Category:
     category = await get_available_category(session, user, category_id)
     if category.kind != CategoryKind.EXPENSE:
         raise BadRequestError("Regular payment must use an expense category")
@@ -24,7 +29,9 @@ async def list_payments(
     session: AsyncSession, user: User, page: PageParams
 ) -> tuple[list[RegularPayment], int]:
     where = RegularPayment.user_id == user.id
-    total = await session.scalar(select(func.count()).select_from(RegularPayment).where(where))
+    total = await session.scalar(
+        select(func.count()).select_from(RegularPayment).where(where)
+    )
     rows = await session.scalars(
         select(RegularPayment)
         .where(where)
@@ -35,7 +42,9 @@ async def list_payments(
     return list(rows), total
 
 
-async def get_payment(session: AsyncSession, user: User, payment_id: int) -> RegularPayment:
+async def get_payment(
+    session: AsyncSession, user: User, payment_id: int
+) -> RegularPayment:
     payment = await session.get(RegularPayment, payment_id)
     if payment is None or payment.user_id != user.id:
         raise NotFoundError("Regular payment not found")
@@ -71,7 +80,9 @@ async def update_payment(
     payment = await get_payment(session, user, payment_id)
     changes = data.model_dump(exclude_none=True)
     if "category_id" in changes:
-        payment.category = await _expense_category(session, user, changes.pop("category_id"))
+        payment.category = await _expense_category(
+            session, user, changes.pop("category_id")
+        )
     for field, value in changes.items():
         setattr(payment, field, value)
     await session.commit()
@@ -80,7 +91,9 @@ async def update_payment(
     return payment
 
 
-async def delete_payment(session: AsyncSession, redis: Redis, user: User, payment_id: int) -> None:
+async def delete_payment(
+    session: AsyncSession, redis: Redis, user: User, payment_id: int
+) -> None:
     payment = await get_payment(session, user, payment_id)
     await session.delete(payment)
     await session.commit()

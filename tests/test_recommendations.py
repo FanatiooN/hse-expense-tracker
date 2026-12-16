@@ -36,7 +36,9 @@ async def test_no_data(client, user_headers):
 
 
 async def test_overspending(client, user_headers):
-    await add_transaction(client, user_headers, amount="1000", day=today(), category="Зарплата")
+    await add_transaction(
+        client, user_headers, amount="1000", day=today(), category="Зарплата"
+    )
     await add_transaction(client, user_headers, amount="1500", day=today())
     body = (await client.get(URL, headers=user_headers)).json()
     first = body["recommendations"][0]
@@ -48,7 +50,9 @@ async def test_overspending(client, user_headers):
 async def test_large_expense_detected(client, user_headers):
     for _ in range(5):
         await add_transaction(client, user_headers, amount="100", day=today())
-    await add_transaction(client, user_headers, amount="5000", day=today(), title="Ноутбук")
+    await add_transaction(
+        client, user_headers, amount="5000", day=today(), title="Ноутбук"
+    )
     body = (await client.get(URL, headers=user_headers)).json()
     assert "large_expense" in [r["code"] for r in body["recommendations"]]
 
@@ -57,7 +61,11 @@ async def test_llm_advice_and_cache(app, client, user_headers):
     llm = FakeLLM()
     app.state.llm = llm
     await add_transaction(
-        client, user_headers, amount="100", day=today(), title="Секретная покупка"
+        client,
+        user_headers,
+        amount="100",
+        day=today(),
+        title="Секретная покупка",
     )
 
     body = (await client.get(URL, headers=user_headers)).json()
@@ -91,7 +99,9 @@ async def test_llm_error_falls_back_to_rules(app, client, user_headers):
     assert response.json()["source"] == "rules"
 
 
-async def test_llm_timeout_falls_back_to_rules(app, client, user_headers, monkeypatch):
+async def test_llm_timeout_falls_back_to_rules(
+    app, client, user_headers, monkeypatch
+):
     monkeypatch.setattr(get_settings(), "llm_timeout_seconds", 0.05)
     app.state.llm = FakeLLM(delay=1)
     await add_transaction(client, user_headers, amount="100", day=today())

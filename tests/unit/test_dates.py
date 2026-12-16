@@ -20,9 +20,15 @@ def test_monthly(day, expected):
 
 
 def test_weekly():
-    assert next_occurrence(dt.date(2026, 12, 28), PaymentPeriod.WEEKLY) == dt.date(2027, 1, 4)
+    assert next_occurrence(
+        dt.date(2026, 12, 28), PaymentPeriod.WEEKLY
+    ) == dt.date(2027, 1, 4)
 
 
 def test_remind_at_day_before():
-    assert remind_at(dt.date(2026, 3, 10), 9) == dt.datetime(2026, 3, 9, 9, tzinfo=dt.UTC)
-    assert remind_at(dt.date(2026, 1, 1), 0) == dt.datetime(2025, 12, 31, tzinfo=dt.UTC)
+    assert remind_at(dt.date(2026, 3, 10), 9) == dt.datetime(
+        2026, 3, 9, 9, tzinfo=dt.UTC
+    )
+    assert remind_at(dt.date(2026, 1, 1), 0) == dt.datetime(
+        2025, 12, 31, tzinfo=dt.UTC
+    )

@@ -20,7 +20,9 @@ Filters = Annotated[TransactionFilters, Query()]
 
 EXPORT_TYPES = {
     "csv": "text/csv; charset=utf-8",
-    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "xlsx": (
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    ),
 }
 
 
@@ -32,7 +34,9 @@ async def list_transactions(
     page: Annotated[PageParams, Depends(page_params)],
 ):
     """Личные транзакции или, с group_id, общие транзакции группы."""
-    items, total = await transactions.list_transactions(session, user, filters, page)
+    items, total = await transactions.list_transactions(
+        session, user, filters, page
+    )
     return Page(items=items, total=total, page=page.page, size=page.size)
 
 
@@ -41,34 +45,50 @@ async def export_transactions(
     user: CurrentUser,
     session: SessionDep,
     filters: Filters,
-    file_format: Annotated[Literal["csv", "xlsx"], Query(alias="format")] = "csv",
+    file_format: Annotated[
+        Literal["csv", "xlsx"], Query(alias="format")
+    ] = "csv",
 ):
     """Выгрузка транзакций по тем же фильтрам в CSV или XLSX."""
     rows = await transactions.export_transactions(session, user, filters)
-    content = export.to_csv(rows) if file_format == "csv" else export.to_xlsx(rows)
+    content = (
+        export.to_csv(rows) if file_format == "csv" else export.to_xlsx(rows)
+    )
+    filename = f"transactions.{file_format}"
     return Response(
         content,
         media_type=EXPORT_TYPES[file_format],
-        headers={"Content-Disposition": f'attachment; filename="transactions.{file_format}"'},
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 
-@router.post("", response_model=TransactionRead, status_code=status.HTTP_201_CREATED)
-async def create_transaction(data: TransactionCreate, user: CurrentUser, session: SessionDep):
-    """Добавление дохода или расхода; с group_id — общая транзакция группы."""
+@router.post(
+    "", response_model=TransactionRead, status_code=status.HTTP_201_CREATED
+)
+async def create_transaction(
+    data: TransactionCreate, user: CurrentUser, session: SessionDep
+):
+    """Доход или расход; с group_id — общая запись группы."""
     return await transactions.create_transaction(session, user, data)
 
 
 @router.get("/{transaction_id}", response_model=TransactionRead)
-async def get_transaction(transaction_id: PathId, user: CurrentUser, session: SessionDep):
+async def get_transaction(
+    transaction_id: PathId, user: CurrentUser, session: SessionDep
+):
     return await transactions.get_transaction(session, user, transaction_id)
 
 
 @router.patch("/{transaction_id}", response_model=TransactionRead)
 async def update_transaction(
-    transaction_id: PathId, data: TransactionUpdate, user: CurrentUser, session: SessionDep
+    transaction_id: PathId,
+    data: TransactionUpdate,
+    user: CurrentUser,
+    session: SessionDep,
 ):
-    return await transactions.update_transaction(session, user, transaction_id, data)
+    return await transactions.update_transaction(
+        session, user, transaction_id, data
+    )
 
 
 @router.delete("/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)

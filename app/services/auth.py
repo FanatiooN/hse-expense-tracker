@@ -1,7 +1,8 @@
 """Регистрация, вход и работа с токенами.
 
-Refresh-токены хранятся в Redis как белый список: refresh:{jti} -> user_id.
-Набор user_refresh:{user_id} нужен, чтобы отозвать все токены при смене пароля.
+Refresh-токены хранятся в Redis как белый список: refresh:{jti} ->
+user_id. Набор user_refresh:{user_id} нужен, чтобы отозвать все токены
+при смене пароля.
 """
 
 from redis.asyncio import Redis
@@ -41,10 +42,14 @@ async def register(session: AsyncSession, data: UserCreate) -> User:
     return user
 
 
-async def authenticate(session: AsyncSession, login: str, password: str) -> User:
+async def authenticate(
+    session: AsyncSession, login: str, password: str
+) -> User:
     """Возвращает пользователя при верных логине и пароле."""
     user = await session.scalar(select(User).where(User.login == login))
-    if user is None or not security.verify_password(password, user.password_hash):
+    if user is None or not security.verify_password(
+        password, user.password_hash
+    ):
         raise UnauthorizedError("Incorrect login or password")
     return user
 
@@ -54,11 +59,14 @@ async def issue_tokens(redis: Redis, user_id: int) -> TokenPair:
     refresh, jti, ttl = security.create_refresh_token(user_id)
     await redis.set(_refresh_key(jti), user_id, ex=ttl)
     await redis.sadd(_user_tokens_key(user_id), jti)
-    return TokenPair(access_token=security.create_access_token(user_id), refresh_token=refresh)
+    return TokenPair(
+        access_token=security.create_access_token(user_id),
+        refresh_token=refresh,
+    )
 
 
 async def refresh_tokens(redis: Redis, refresh_token: str) -> TokenPair:
-    """Меняет refresh-токен на новую пару; старый токен больше не действует."""
+    """Выдаёт новую пару токенов, старый refresh отзывается."""
     payload = security.decode_token(refresh_token, security.REFRESH)
     user_id = await redis.getdel(_refresh_key(payload["jti"]))
     if user_id is None:

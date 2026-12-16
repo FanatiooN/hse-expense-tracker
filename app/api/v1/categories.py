@@ -19,19 +19,28 @@ async def list_categories(
     return await categories.list_categories(session, user, kind)
 
 
-@router.post("", response_model=CategoryRead, status_code=status.HTTP_201_CREATED)
-async def create_category(data: CategoryCreate, user: CurrentUser, session: SessionDep):
+@router.post(
+    "", response_model=CategoryRead, status_code=status.HTTP_201_CREATED
+)
+async def create_category(
+    data: CategoryCreate, user: CurrentUser, session: SessionDep
+):
     return await categories.create_category(session, user, data)
 
 
 @router.patch("/{category_id}", response_model=CategoryRead)
 async def update_category(
-    category_id: PathId, data: CategoryUpdate, user: CurrentUser, session: SessionDep
+    category_id: PathId,
+    data: CategoryUpdate,
+    user: CurrentUser,
+    session: SessionDep,
 ):
     return await categories.update_category(session, user, category_id, data)
 
 
 @router.delete("/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_category(category_id: PathId, user: CurrentUser, session: SessionDep) -> None:
+async def delete_category(
+    category_id: PathId, user: CurrentUser, session: SessionDep
+) -> None:
     """Удаление своей категории; используемую удалить нельзя."""
     await categories.delete_category(session, user, category_id)

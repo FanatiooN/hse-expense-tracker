@@ -17,7 +17,10 @@ def channel(user_id: int) -> str:
 
 
 def reminder_text(payment: RegularPayment) -> str:
-    return f"Скоро платёж «{payment.title}» ({payment.next_date:%d.%m.%Y}) — {payment.amount:.2f}"
+    return (
+        f"Скоро платёж «{payment.title}» "
+        f"({payment.next_date:%d.%m.%Y}) — {payment.amount:.2f}"
+    )
 
 
 async def create_reminder_notification(
@@ -55,7 +58,9 @@ async def list_notifications(
     query = select(Notification).where(Notification.user_id == user.id)
     if is_read is not None:
         query = query.where(Notification.is_read == is_read)
-    total = await session.scalar(select(func.count()).select_from(query.subquery()))
+    total = await session.scalar(
+        select(func.count()).select_from(query.subquery())
+    )
     rows = await session.scalars(
         query.order_by(Notification.created_at.desc(), Notification.id.desc())
         .offset(page.offset)
@@ -64,7 +69,9 @@ async def list_notifications(
     return list(rows), total
 
 
-async def mark_read(session: AsyncSession, user: User, notification_id: int) -> Notification:
+async def mark_read(
+    session: AsyncSession, user: User, notification_id: int
+) -> Notification:
     note = await session.get(Notification, notification_id)
     if note is None or note.user_id != user.id:
         raise NotFoundError("Notification not found")
@@ -76,7 +83,9 @@ async def mark_read(session: AsyncSession, user: User, notification_id: int) -> 
 async def mark_all_read(session: AsyncSession, user: User) -> int:
     result = await session.execute(
         update(Notification)
-        .where(Notification.user_id == user.id, Notification.is_read.is_(False))
+        .where(
+            Notification.user_id == user.id, Notification.is_read.is_(False)
+        )
         .values(is_read=True)
     )
     await session.commit()

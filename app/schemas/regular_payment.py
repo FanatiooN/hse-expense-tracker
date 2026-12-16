@@ -30,7 +30,7 @@ class RegularPaymentCreate(BaseModel):
 
 
 class RegularPaymentUpdate(BaseModel):
-    """Частичное обновление; is_active=false приостанавливает напоминания."""
+    """Частичное обновление; is_active=false — пауза напоминаний."""
 
     title: Title | None = None
     amount: Money | None = None

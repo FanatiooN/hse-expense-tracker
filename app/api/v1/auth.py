@@ -13,7 +13,9 @@ from app.services import auth
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register", response_model=UserRead, status_code=status.HTTP_201_CREATED
+)
 async def register(data: UserCreate, session: SessionDep):
     """Регистрация нового пользователя."""
     return await auth.register(session, data)
@@ -21,7 +23,9 @@ async def register(data: UserCreate, session: SessionDep):
 
 @router.post("/login", response_model=TokenPair)
 async def login(
-    form: Annotated[OAuth2PasswordRequestForm, Depends()], session: SessionDep, redis: RedisDep
+    form: Annotated[OAuth2PasswordRequestForm, Depends()],
+    session: SessionDep,
+    redis: RedisDep,
 ):
     """Вход по логину и паролю (form-data: username, password)."""
     user = await auth.authenticate(session, form.username, form.password)
@@ -42,7 +46,10 @@ async def logout(data: RefreshRequest, redis: RedisDep) -> None:
 
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
 async def change_password(
-    data: PasswordChange, user: CurrentUser, session: SessionDep, redis: RedisDep
+    data: PasswordChange,
+    user: CurrentUser,
+    session: SessionDep,
+    redis: RedisDep,
 ) -> None:
     """Смена пароля; все выданные refresh-токены отзываются."""
     await auth.change_password(session, redis, user, data)

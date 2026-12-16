@@ -1,4 +1,4 @@
-"""ORM-модели. Импорт всех моделей нужен, чтобы Alembic видел полную схему."""
+"""ORM-модели. Импорт всех нужен, чтобы Alembic видел всю схему."""
 
 from app.db.base import Base
 from app.models.category import Category

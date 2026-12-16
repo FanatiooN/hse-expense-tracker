@@ -32,7 +32,9 @@ def test_factory_returns_none_when_not_configured(kw):
 
 @pytest.mark.parametrize("provider", ["openai", "openrouter"])
 def test_factory_openai_compatible_presets(provider):
-    client = get_llm_client(settings(llm_provider=provider, llm_api_key="k", llm_model="m"))
+    client = get_llm_client(
+        settings(llm_provider=provider, llm_api_key="k", llm_model="m")
+    )
     assert isinstance(client, OpenAICompatibleClient)
     assert client.base_url == PRESET_URLS[provider]
     assert client.model == "m"
@@ -51,7 +53,9 @@ def test_factory_base_url_override():
 
 
 def test_factory_anthropic_default_model():
-    client = get_llm_client(settings(llm_provider="anthropic", llm_api_key="k"))
+    client = get_llm_client(
+        settings(llm_provider="anthropic", llm_api_key="k")
+    )
     assert isinstance(client, AnthropicClient)
     assert client.model == DEFAULT_MODEL
 
@@ -66,7 +70,7 @@ def test_provider_is_case_insensitive():
 
 
 class Recorder:
-    """Заглушка метода SDK: запоминает аргументы и возвращает заданный ответ."""
+    """Заглушка метода SDK: запоминает аргументы, отдаёт ответ."""
 
     def __init__(self, result=None, error=None):
         self.result, self.error, self.kwargs = result, error, None
@@ -80,24 +84,35 @@ class Recorder:
 
 def openai_client(recorder) -> OpenAICompatibleClient:
     client = OpenAICompatibleClient("k", "m", "http://x", 5)
-    client._client = SimpleNamespace(chat=SimpleNamespace(completions=recorder))
+    client._client = SimpleNamespace(
+        chat=SimpleNamespace(completions=recorder)
+    )
     return client
 
 
 def openai_response(text):
-    return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=text))])
+    return SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content=text))]
+    )
 
 
 async def test_openai_success():
     recorder = Recorder(openai_response("  Совет 1\nСовет 2 "))
-    assert await openai_client(recorder).generate_advice("сводка") == "Совет 1\nСовет 2"
+    assert (
+        await openai_client(recorder).generate_advice("сводка")
+        == "Совет 1\nСовет 2"
+    )
     assert recorder.kwargs["model"] == "m"
-    assert recorder.kwargs["messages"][0] == {"role": "system", "content": SYSTEM_PROMPT}
+    assert recorder.kwargs["messages"][0] == {
+        "role": "system",
+        "content": SYSTEM_PROMPT,
+    }
     assert recorder.kwargs["messages"][1]["content"] == "сводка"
 
 
 @pytest.mark.parametrize(
-    "response", [openai_response(""), openai_response(None), SimpleNamespace(choices=[])]
+    "response",
+    [openai_response(""), openai_response(None), SimpleNamespace(choices=[])],
 )
 async def test_openai_empty_response(response):
     with pytest.raises(LLMError):
@@ -127,12 +142,18 @@ def text_block(text):
 
 async def test_anthropic_success():
     recorder = Recorder(
-        anthropic_response([SimpleNamespace(type="thinking"), text_block("Совет")])
+        anthropic_response(
+            [SimpleNamespace(type="thinking"), text_block("Совет")]
+        )
     )
-    assert await anthropic_client(recorder).generate_advice("сводка") == "Совет"
+    assert (
+        await anthropic_client(recorder).generate_advice("сводка") == "Совет"
+    )
     assert recorder.kwargs["model"] == DEFAULT_MODEL
     assert recorder.kwargs["system"] == SYSTEM_PROMPT
-    assert recorder.kwargs["messages"] == [{"role": "user", "content": "сводка"}]
+    assert recorder.kwargs["messages"] == [
+        {"role": "user", "content": "сводка"}
+    ]
 
 
 @pytest.mark.parametrize(

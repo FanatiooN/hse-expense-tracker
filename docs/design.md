@@ -21,7 +21,7 @@
 | Экспорт | csv (stdlib), openpyxl |
 | LLM | `openai` (OpenAI и совместимые API), `anthropic` |
 | Тесты | pytest, pytest-asyncio, httpx, pytest-cov |
-| Стиль | ruff (PEP8) |
+| Стиль | ruff (PEP 8: код до 79 символов, комментарии и докстринги до 72) |
 | Развёртывание | Docker, Docker Compose |
 
 ## 2. Модель данных

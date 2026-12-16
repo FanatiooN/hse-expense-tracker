@@ -13,6 +13,6 @@ NAMING = {
 
 
 class Base(DeclarativeBase):
-    """Общий предок моделей с единым соглашением об именах ограничений."""
+    """Общий предок моделей, единые имена ограничений."""
 
     metadata = MetaData(naming_convention=NAMING)
