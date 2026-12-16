@@ -7,6 +7,7 @@ from app.api.v1 import (
     auth,
     categories,
     groups,
+    notifications,
     regular_payments,
     transactions,
     users,
@@ -20,3 +21,4 @@ api_router.include_router(groups.router)
 api_router.include_router(transactions.router)
 api_router.include_router(analytics.router)
 api_router.include_router(regular_payments.router)
+api_router.include_router(notifications.router)
