@@ -1,10 +1,13 @@
 """Группы для учёта общих (например, семейных) расходов."""
 
-from fastapi import APIRouter, status
+from typing import Annotated
+
+from fastapi import APIRouter, Query, status
 
 from app.api.deps import CurrentUser, SessionDep
+from app.schemas.analytics import GroupAnalytics, PeriodQuery
 from app.schemas.group import GroupCreate, GroupRead, GroupUpdate, MemberAdd
-from app.services import groups
+from app.services import analytics, groups
 
 router = APIRouter(prefix="/groups", tags=["groups"])
 
@@ -48,3 +51,15 @@ async def remove_member(
 ) -> None:
     """Исключение участника владельцем или выход из группы."""
     await groups.remove_member(session, user, group_id, user_id)
+
+
+@router.get("/{group_id}/analytics", response_model=GroupAnalytics)
+async def group_analytics(
+    group_id: int,
+    user: CurrentUser,
+    session: SessionDep,
+    dates: Annotated[PeriodQuery, Query()],
+):
+    """Аналитика общих транзакций группы: по категориям, участникам и месяцам."""
+    date_from, date_to = analytics.resolve_period(dates.date_from, dates.date_to)
+    return await analytics.group_analytics(session, user, group_id, date_from, date_to)
