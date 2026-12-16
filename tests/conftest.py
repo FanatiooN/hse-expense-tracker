@@ -56,6 +56,7 @@ def app(redis):
     """Приложение с тестовым Redis (lifespan в ASGITransport не запускается)."""
     application = create_app()
     application.state.redis = redis
+    application.state.llm = None
     return application
 
 

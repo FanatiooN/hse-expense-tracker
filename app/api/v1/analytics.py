@@ -4,10 +4,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from app.api.deps import CurrentUser, SessionDep
+from app.api.deps import CurrentUser, LLMDep, RedisDep, SessionDep
 from app.models import CategoryKind
+from app.schemas.advice import AdviceResponse
 from app.schemas.analytics import ByCategory, ByPeriod, PeriodQuery, Summary
 from app.services import analytics
+from app.services.advice.service import get_recommendations
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -43,3 +45,13 @@ async def get_by_period(
     """Доходы и расходы по дням, неделям или месяцам."""
     date_from, date_to = analytics.resolve_period(dates.date_from, dates.date_to)
     return await analytics.by_period(session, user, step, date_from, date_to)
+
+
+@router.get("/recommendations", response_model=AdviceResponse)
+async def recommendations(user: CurrentUser, session: SessionDep, redis: RedisDep, llm: LLMDep):
+    """Персональные финансовые рекомендации за текущий месяц.
+
+    Рекомендации считаются по правилам; если настроен LLM-провайдер,
+    текст советов пишет модель (поле source = "llm").
+    """
+    return await get_recommendations(session, redis, user, llm)

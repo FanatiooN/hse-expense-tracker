@@ -11,6 +11,7 @@ from app.core.errors import UnauthorizedError
 from app.core.security import ACCESS, decode_token
 from app.db.session import get_session
 from app.models import User
+from app.services.llm.base import LLMClient
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
 
@@ -20,8 +21,14 @@ def get_redis(request: Request) -> Redis:
     return request.app.state.redis
 
 
+def get_llm(request: Request) -> LLMClient | None:
+    """Клиент LLM или None, если провайдер не настроен."""
+    return request.app.state.llm
+
+
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 RedisDep = Annotated[Redis, Depends(get_redis)]
+LLMDep = Annotated[LLMClient | None, Depends(get_llm)]
 
 
 async def get_current_user(

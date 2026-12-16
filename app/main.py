@@ -10,13 +10,15 @@ from app.api.v1 import api_router
 from app.core.config import get_settings
 from app.core.errors import AppError, UnauthorizedError
 from app.core.redis import create_redis
+from app.services.llm.factory import get_llm_client
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Открывает подключение к Redis на время работы приложения."""
+    """Открывает подключение к Redis и создаёт клиента LLM на время работы приложения."""
     settings = get_settings()
     app.state.redis = create_redis(settings.redis_url)
+    app.state.llm = get_llm_client(settings)
     yield
     await app.state.redis.aclose()
 
