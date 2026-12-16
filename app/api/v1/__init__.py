@@ -11,6 +11,7 @@ from app.api.v1 import (
     regular_payments,
     transactions,
     users,
+    ws,
 )
 
 api_router = APIRouter()
@@ -22,3 +23,4 @@ api_router.include_router(transactions.router)
 api_router.include_router(analytics.router)
 api_router.include_router(regular_payments.router)
 api_router.include_router(notifications.router)
+api_router.include_router(ws.router)
