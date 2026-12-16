@@ -54,7 +54,15 @@ def test_category_growth_ignores_small_and_new_categories():
 def test_large_expense():
     recs = evaluate(snap(large_expenses=[D("30000"), D("45000")]))
     rec = next(r for r in recs if r.code == "large_expense")
-    assert "2" in rec.message and "45000.00" in rec.message
+    # суммы в тексте — как в интерфейсе: разряды через неразрывный пробел, запятая
+    assert "2" in rec.message and "45\u00a0000,00" in rec.message
+
+
+def test_messages_use_russian_number_format():
+    overspending = evaluate(snap(income="1234.5", expense="2000"))[0]
+    assert "2\u00a0000,00" in overspending.message and "1\u00a0234,50" in overspending.message
+    good = next(r for r in evaluate(snap(expense="30100")) if r.code == "good_savings")
+    assert "69,9%" in good.message
 
 
 def test_budget_rule():

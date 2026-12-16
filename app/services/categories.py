@@ -1,6 +1,6 @@
 """Категории: системные доступны всем, пользовательские — только владельцу."""
 
-from sqlalchemy import exists, or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -51,7 +51,27 @@ async def _commit_or_conflict(session: AsyncSession) -> None:
         raise ConflictError("Category already exists") from exc
 
 
+async def _check_name_free(
+    session: AsyncSession, user: User, name: str, kind: CategoryKind, exclude_id: int | None = None
+) -> None:
+    """Имя не должно повторять системную или другую свою категорию того же типа.
+
+    Иначе в списках появятся две одинаковые «Продукты», и их не отличить.
+    Регистр не учитываем: «продукты» и «Продукты» для человека одно и то же.
+    """
+    query = select(Category.id).where(
+        _available(user),
+        Category.kind == kind,
+        func.lower(Category.name) == name.lower(),
+    )
+    if exclude_id is not None:
+        query = query.where(Category.id != exclude_id)
+    if await session.scalar(query.limit(1)) is not None:
+        raise ConflictError("Category already exists")
+
+
 async def create_category(session: AsyncSession, user: User, data: CategoryCreate) -> Category:
+    await _check_name_free(session, user, data.name, data.kind)
     category = Category(name=data.name, kind=data.kind, user_id=user.id)
     session.add(category)
     await _commit_or_conflict(session)
@@ -62,6 +82,7 @@ async def update_category(
     session: AsyncSession, user: User, category_id: int, data: CategoryUpdate
 ) -> Category:
     category = await get_own_category(session, user, category_id)
+    await _check_name_free(session, user, data.name, category.kind, exclude_id=category.id)
     category.name = data.name
     await _commit_or_conflict(session)
     return category

@@ -50,7 +50,13 @@ class FinanceSnapshot:
 
 
 def _money(value: Decimal) -> str:
-    return f"{value:.2f}"
+    """Сумма как в интерфейсе: 6 689,19 (неразрывный пробел между разрядами)."""
+    return f"{value:,.2f}".replace(",", "\u00a0").replace(".", ",")
+
+
+def _rate(value: float) -> str:
+    """Процент с одним знаком и запятой: 69,9%."""
+    return f"{value:.1f}".replace(".", ",") + "%"
 
 
 def _savings(s: FinanceSnapshot) -> list[Recommendation]:
@@ -73,7 +79,7 @@ def _savings(s: FinanceSnapshot) -> list[Recommendation]:
                 "low_savings",
                 "warning",
                 "Низкая норма сбережений",
-                f"Вы откладываете {rate:.1f}% дохода. Постарайтесь сохранять хотя бы 10–20%.",
+                f"Вы откладываете {_rate(rate)} дохода. Постарайтесь сохранять хотя бы 10–20%.",
             )
         ]
     if rate >= GOOD_SAVINGS:
@@ -82,7 +88,7 @@ def _savings(s: FinanceSnapshot) -> list[Recommendation]:
                 "good_savings",
                 "info",
                 "Хорошая норма сбережений",
-                f"Вы откладываете {rate:.1f}% дохода — так держать.",
+                f"Вы откладываете {_rate(rate)} дохода — так держать.",
             )
         ]
     return []

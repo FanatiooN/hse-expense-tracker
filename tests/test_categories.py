@@ -1,5 +1,7 @@
 import pytest
 
+from app.services import categories
+
 URL = "/api/v1/categories"
 
 
@@ -42,11 +44,20 @@ async def test_create_duplicates(client, user_headers):
         URL, json={"name": "Хобби", "kind": "income"}, headers=user_headers
     )
     assert other_kind.status_code == 201
-    # совпадение с системным именем допустимо — уникальность в пределах владельца
+    # повтор системного имени или своего в другом регистре дал бы два одинаковых пункта
     same_as_system = await client.post(
         URL, json={"name": "Продукты", "kind": "expense"}, headers=user_headers
     )
-    assert same_as_system.status_code == 201
+    assert same_as_system.status_code == 409
+    other_case = await client.post(
+        URL, json={"name": "хобби", "kind": "expense"}, headers=user_headers
+    )
+    assert other_case.status_code == 409
+    # системное имя с другим типом не мешает: «Продукты» как доход — отдельный пункт
+    system_name_other_kind = await client.post(
+        URL, json={"name": "Продукты", "kind": "income"}, headers=user_headers
+    )
+    assert system_name_other_kind.status_code == 201
 
 
 @pytest.mark.parametrize(
@@ -74,6 +85,13 @@ async def test_update_category(client, user_headers, other_headers):
 
     dup = await client.patch(f"{URL}/{cid}", json={"name": "Спорт"}, headers=user_headers)
     assert dup.status_code == 409
+    system_dup = await client.patch(
+        f"{URL}/{cid}", json={"name": "продукты"}, headers=user_headers
+    )
+    assert system_dup.status_code == 409
+    # смена регистра у самой категории — не конфликт
+    same = await client.patch(f"{URL}/{cid}", json={"name": "увлечения"}, headers=user_headers)
+    assert same.status_code == 200
 
     foreign = await client.patch(f"{URL}/{cid}", json={"name": "X"}, headers=other_headers)
     assert foreign.status_code == 404
@@ -99,3 +117,14 @@ async def test_delete_category(client, user_headers, other_headers):
 
 async def test_requires_auth(client):
     assert (await client.get(URL)).status_code == 401
+
+
+async def test_duplicate_race_still_conflicts(client, user_headers, monkeypatch):
+    # два одновременных запроса оба проходят проверку имени; второй ловит уникальный индекс
+    async def skip_check(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(categories, "_check_name_free", skip_check)
+    body = {"name": "Хобби", "kind": "expense"}
+    assert (await client.post(URL, json=body, headers=user_headers)).status_code == 201
+    assert (await client.post(URL, json=body, headers=user_headers)).status_code == 409
