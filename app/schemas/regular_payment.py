@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from app.models.enums import PaymentPeriod
 from app.schemas.category import CategoryRead
-from app.schemas.common import Money
+from app.schemas.common import Id, Money
 from app.schemas.transaction import Title
 
 
@@ -19,7 +19,7 @@ def _not_in_past(value: dt.date | None) -> dt.date | None:
 class RegularPaymentCreate(BaseModel):
     title: Title
     amount: Money
-    category_id: int
+    category_id: Id
     period: PaymentPeriod
     next_date: dt.date
 
@@ -34,7 +34,7 @@ class RegularPaymentUpdate(BaseModel):
 
     title: Title | None = None
     amount: Money | None = None
-    category_id: int | None = None
+    category_id: Id | None = None
     period: PaymentPeriod | None = None
     next_date: dt.date | None = None
     is_active: bool | None = None

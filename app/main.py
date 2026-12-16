@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 
 from app.api.v1 import api_router
 from app.core.config import get_settings
@@ -29,6 +30,14 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
     return JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=headers)
 
 
+async def data_error_handler(request: Request, exc: DataError) -> JSONResponse:
+    """Значение прошло схему, но не подошло базе (например, вышло за пределы колонки).
+
+    Это ошибка входных данных, а не сервера, поэтому отвечаем 422 вместо 500.
+    """
+    return JSONResponse({"detail": "Invalid input data"}, status_code=422)
+
+
 def create_app() -> FastAPI:
     """Собирает приложение: роутеры, обработчики ошибок, жизненный цикл."""
     app = FastAPI(
@@ -38,6 +47,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     app.add_exception_handler(AppError, app_error_handler)
+    app.add_exception_handler(DataError, data_error_handler)
     app.include_router(api_router, prefix="/api/v1")
 
     @app.get("/health", tags=["service"])

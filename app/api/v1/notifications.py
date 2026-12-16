@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 
 from app.api.deps import CurrentUser, SessionDep
-from app.schemas.common import Page, PageParams, page_params
+from app.schemas.common import Page, PageParams, PathId, page_params
 from app.schemas.notification import NotificationRead, ReadAllResult
 from app.services import notifications
 
@@ -31,5 +31,5 @@ async def read_all(user: CurrentUser, session: SessionDep):
 
 
 @router.post("/{notification_id}/read", response_model=NotificationRead)
-async def read_one(notification_id: int, user: CurrentUser, session: SessionDep):
+async def read_one(notification_id: PathId, user: CurrentUser, session: SessionDep):
     return await notifications.mark_read(session, user, notification_id)

@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 
 from app.models.enums import CategoryKind
 from app.schemas.category import CategoryRead
-from app.schemas.common import Money
+from app.schemas.common import AmountBound, Id, Money
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
 
@@ -17,8 +17,8 @@ class TransactionCreate(BaseModel):
     title: Title
     amount: Money
     date: dt.date
-    category_id: int
-    group_id: int | None = None
+    category_id: Id
+    group_id: Id | None = None
 
 
 class TransactionUpdate(BaseModel):
@@ -27,7 +27,7 @@ class TransactionUpdate(BaseModel):
     title: Title | None = None
     amount: Money | None = None
     date: dt.date | None = None
-    category_id: int | None = None
+    category_id: Id | None = None
 
     @model_validator(mode="after")
     def not_empty(self) -> "TransactionUpdate":
@@ -59,12 +59,12 @@ class TransactionFilters(BaseModel):
     """Фильтры и сортировка списка транзакций (query-параметры)."""
 
     kind: CategoryKind | None = None
-    category_id: int | None = None
-    group_id: int | None = None
+    category_id: Id | None = None
+    group_id: Id | None = None
     date_from: dt.date | None = None
     date_to: dt.date | None = None
-    min_amount: Decimal | None = None
-    max_amount: Decimal | None = None
+    min_amount: AmountBound | None = None
+    max_amount: AmountBound | None = None
     sort: SortField = "-date"
 
     @model_validator(mode="after")

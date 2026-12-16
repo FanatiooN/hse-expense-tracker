@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.api.deps import CurrentUser, SessionDep
-from app.schemas.common import Page, PageParams, page_params
+from app.schemas.common import Page, PageParams, PathId, page_params
 from app.schemas.transaction import (
     TransactionCreate,
     TransactionFilters,
@@ -60,17 +60,19 @@ async def create_transaction(data: TransactionCreate, user: CurrentUser, session
 
 
 @router.get("/{transaction_id}", response_model=TransactionRead)
-async def get_transaction(transaction_id: int, user: CurrentUser, session: SessionDep):
+async def get_transaction(transaction_id: PathId, user: CurrentUser, session: SessionDep):
     return await transactions.get_transaction(session, user, transaction_id)
 
 
 @router.patch("/{transaction_id}", response_model=TransactionRead)
 async def update_transaction(
-    transaction_id: int, data: TransactionUpdate, user: CurrentUser, session: SessionDep
+    transaction_id: PathId, data: TransactionUpdate, user: CurrentUser, session: SessionDep
 ):
     return await transactions.update_transaction(session, user, transaction_id, data)
 
 
 @router.delete("/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_transaction(transaction_id: int, user: CurrentUser, session: SessionDep) -> None:
+async def delete_transaction(
+    transaction_id: PathId, user: CurrentUser, session: SessionDep
+) -> None:
     await transactions.delete_transaction(session, user, transaction_id)
